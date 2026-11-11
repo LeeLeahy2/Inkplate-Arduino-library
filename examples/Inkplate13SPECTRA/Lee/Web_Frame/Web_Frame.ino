@@ -8,6 +8,34 @@
  *              URL to access on the network.  Loads the image from the
  *              SD card if possible and from the network if not.
  *
+ *              Architecture
+ *              Core 1:
+ *                  Waits for configuration complete
+ *                  Opens image file from SD card or network
+ *                  Runs display update code
+ *                  Waits for menus to exit
+ *                  Waits for browsers to exit
+ *                  Enters deep sleep
+ *              Core 0:
+ *                  if no SSID/Password pairs
+ *                      Start AP webserver
+ *                      Set SSID/Password info
+ *                      Validate SSID/Password pair
+ *                      Set CSV file link
+ *                      Set firmware file link
+ *                      Wait for reset
+ *                  Runs serial menu system
+ *                  Connects to network
+ *                  if connect successful
+ *                      On regular basis, updates SD card with image and text files
+ *                  Signals configuration complete
+ *                  if (network running)
+ *                      Start telnet server
+ *                      Start web server
+ *                      Sends text out describing current image via MQTT
+ *                      Runs telnet menu system
+ *                      Runs web server
+ *
  * Requirements:
  * - Board:      Soldered Inkplate 13SPECTRA
  * - Hardware:   Inkplate 13SPECTRA, USB cable
