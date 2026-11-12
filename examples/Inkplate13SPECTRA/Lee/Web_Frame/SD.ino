@@ -39,6 +39,7 @@ bool sdCardCompareFiles(const FILE_INFO ** fileTable,
     uint32_t fileNumber;
     uint32_t lineCount;
     uint32_t lineNumber;
+    NetworkClientSecure secureClient;
     bool success;
 
     // Expand the context
@@ -108,8 +109,9 @@ bool sdCardCompareFiles(const FILE_INFO ** fileTable,
                 {
                     // Attempt to open the network file
                     if (networkServerConnectUsingUrl(entry->_url,
-                                                     dataStream,
+                                                     secureClient,
                                                      https,
+                                                     dataStream,
                                                      fileBytes) == false)
                     {
                         success = false;

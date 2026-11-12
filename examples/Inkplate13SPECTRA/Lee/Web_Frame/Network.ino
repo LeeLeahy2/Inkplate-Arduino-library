@@ -28,6 +28,8 @@ static uint32_t firmwareUpdateBytesToProcess;
 static uint32_t firmwareUpdateBytesProcessed;
 static uint8_t firmwareUpdateLastPercent;
 
+static const char * rootCaCert;
+
 //----------------------------------------
 // Display the CSV table
 //----------------------------------------
@@ -529,6 +531,20 @@ char * networkParseCsvFileParameters(char * csvData, size_t fileBytes)
 }
 
 //----------------------------------------
+// Get the root Certificate Authority Certificate from the server
+//----------------------------------------
+const char * networkGetRootCaCertFromServer(const char * server)
+{
+    // Locate the root CA certificate for this server
+    for (int i = 0; i < urlToRootCaCertEntries; i++)
+        if (strcmp(server, urlToRootCaCert[i]._server) == 0)
+            return urlToRootCaCert[i]._rootCaCert;
+
+    // Unknown root CA cert
+    return nullptr;
+}
+
+//----------------------------------------
 // Read the CSV file from the network
 //----------------------------------------
 bool networkReadCsvFile(SD_CARD_WRITE_CSV_FILE writeCsvFile,
@@ -539,6 +555,7 @@ bool networkReadCsvFile(SD_CARD_WRITE_CSV_FILE writeCsvFile,
     NetworkClient * csvStream;
     size_t fileBytes;
     HTTPClient https;
+    NetworkClientSecure secureClient;
     bool success;
     const char * wifiPass[WIFI_SSID_ENTRIES];
     const char * wifiSsid[WIFI_SSID_ENTRIES];
@@ -588,9 +605,11 @@ bool networkReadCsvFile(SD_CARD_WRITE_CSV_FILE writeCsvFile,
         r4aEsp32SystemReset();
 
     // Attempt to open the .CSV file
+    csvStream = nullptr;
     success = networkServerConnectUsingUrl((const char *)csvFileUrl,
-                                           csvStream,
+                                           secureClient,
                                            https,
+                                           csvStream,
                                            fileBytes);
     if (success)
         // Read and process the CSV file
@@ -844,8 +863,9 @@ void networkSeparateCsvLines(char * csvData, size_t fileBytes)
 // Return the file length if possible.
 //----------------------------------------
 bool networkServerConnectUsingUrl(const char * url,
-                                  NetworkClient * &stream,
+                                  NetworkClientSecure &secureClient,
                                   HTTPClient &https,
+                                  NetworkClient * &stream,
                                   size_t &fileBytes)
 {
     int attempt;
@@ -878,6 +898,20 @@ bool networkServerConnectUsingUrl(const char * url,
         }
         const char * ipAddress = ipAddressString.c_str();
 
+        // Get the root certificate authority certificate for the server
+        rootCaCert = networkGetRootCaCertFromServer(server);
+
+        // Select the client
+        if (rootCaCert)
+        {
+            stream = (NetworkClient *)&secureClient;
+
+            // Set the certificate
+            secureClient.setCACert(rootCaCert);
+            secureClient.setTimeout(10000);       // milliseconds: TCP connect + socket read/write
+            secureClient.setHandshakeTimeout(15); // seconds: TLS handshake
+        }
+
         // Retry the connection up to 3 times
         const int attemptMax = 3;
         for (int attempt = 1; attempt <= attemptMax; attempt++)
@@ -885,7 +919,7 @@ bool networkServerConnectUsingUrl(const char * url,
             bool beginSuccess;
 
             // Build the request for the web server
-            beginSuccess = https.begin(url);
+            beginSuccess = stream ? https.begin(*stream, url) : https.begin(url);
             if (beginSuccess == false)
             {
                 Serial.println("ERROR: Failed to set the URL for the web server!\r\n");
@@ -974,6 +1008,7 @@ uint32_t selectImage(uint32_t lineCount)
     return imageNumber % lineCount;
 }
 
+//----------------------------------------
 // Perform the over-the-air (OTA) firmware update
 //----------------------------------------
 bool networkFirmwareUpdate(Print * display)
@@ -1009,6 +1044,7 @@ bool networkFirmwareOpenUrl(uint8_t majorVer,
     uint8_t newVersion;
     const char * paramMajor = "MajorVer";
     const char * paramMinor = "MinorVer";
+    NetworkClientSecure secureClient;
     bool success;
     char value[16];
 
@@ -1022,8 +1058,9 @@ bool networkFirmwareOpenUrl(uint8_t majorVer,
     // Attempt to open the firmware file
     firmwareStream = nullptr;
     success = networkServerConnectUsingUrl(firmwareFileUrl.c_str(),
-                                           firmwareStream,
+                                           secureClient,
                                            https,
+                                           firmwareStream,
                                            fileBytes);
     if (success && ((ssize_t)fileBytes <= 0))
     {

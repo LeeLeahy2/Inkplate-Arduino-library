@@ -83,6 +83,7 @@
 #include "Menu.h"
 #include "NVM.h"
 #include "Parameters.h"
+#include "Root_CA.h"
 
 #define r4aDumpBuffer(offset, buffer, length, display)  dumpBuffer(offset, buffer, length, display)
 
@@ -274,6 +275,18 @@ const int csvParameterTableEntries = sizeof(csvParameterTable) / sizeof(csvParam
 // 3)   Use the parameter variable
 // 4)   Add the parameter to Pictures.csv
 // 5)   Update Pictures.csv on the website
+
+typedef struct _URL_TO_CA_ENTRY
+{
+    const char * _server;
+    const char * _rootCaCert;
+} URL_TO_CA_ENTRY;
+
+static const URL_TO_CA_ENTRY urlToRootCaCert[] =
+{
+    {"leahyjr.com",                 isrgrootx1Cert},    // Let's Encrypt
+};
+static const int urlToRootCaCertEntries = sizeof(urlToRootCaCert) / sizeof(urlToRootCaCert[0]);
 
 //----------------------------------------
 // Serial menu support
