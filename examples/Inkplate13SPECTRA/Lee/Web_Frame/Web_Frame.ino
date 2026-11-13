@@ -429,36 +429,6 @@ void loop()
     // time. loop() must be empty!
 }
 
-//*********************************************************************
-// Setup for core 0
-void setupCore0(void *parameter)
-{
-    // Initialize the menus
-    r4aMenuBegin(&serialMenu, menuTable, menuTableEntries);
-//    serialMenu._debug = true;
-
-    //****************************************
-    // Execute loopCore0 forever
-    //****************************************
-
-    while (1)
-        loopCore0();
-}
-
-//*********************************************************************
-// Idle loop for core 0 the application
-void loopCore0()
-{
-    if (serialMenuRunning)
-    {
-        // Process serial commands
-        r4aSerialMenu(&serialMenu);
-        serialMenuRunning = (serialMenu._menu != nullptr);
-    }
-    else
-        serialMenuRunning = Serial.available() ? true : false;
-}
-
 //----------------------------------------
 // Enter deep sleep
 //----------------------------------------
