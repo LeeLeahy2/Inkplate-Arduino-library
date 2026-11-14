@@ -31,6 +31,13 @@ static uint8_t firmwareUpdateLastPercent;
 static const char * rootCaCert;
 
 //----------------------------------------
+// Globals
+//----------------------------------------
+
+int wifiNetworkCount;
+char ** wifiNetworks;
+
+//----------------------------------------
 // Display the CSV table
 //----------------------------------------
 void displayCsvTable(const CSV_ENTRY * csvTable, uint32_t lineCount)
@@ -292,6 +299,120 @@ bool networkDisplayImage(uint32_t timeout)
 }
 
 //----------------------------------------
+// Get the list of WiFi networks (SSIDs)
+//----------------------------------------
+void networkGetWifiSsidList()
+{
+    size_t bytes;
+    char ** names;
+    char * network;
+    char * strings;
+
+    // Search for WiFi networks (SSIDs)
+    Serial.println("Start WiFi SSID Scan");
+    WiFi.disconnect();
+    delay(100);
+    wifiNetworks = nullptr;
+    wifiNetworkCount = WiFi.scanNetworks(false, false, false, scanMsecPerChannel);
+    if (wifiNetworkCount)
+    {
+        Serial.printf("WiFi SSID Scan complete, %d SSIDs found\r\n", wifiNetworkCount);
+
+        // Determine the buffer size
+        bytes = wifiNetworkCount * sizeof(*wifiNetworks);
+        for (int i = 0; i < wifiNetworkCount; i++)
+            bytes += strlen(WiFi.SSID(i).c_str()) + 1;
+
+        // Allocate the buffer
+        wifiNetworks = (char **)malloc(bytes);
+        if (wifiNetworks)
+        {
+            // Copy the names
+            names = wifiNetworks;
+            strings = (char *)&wifiNetworks[wifiNetworkCount];
+            for (int i = 0; i < wifiNetworkCount; i++)
+            {
+                strcpy(strings, WiFi.SSID(i).length() ? WiFi.SSID(i).c_str()
+                                                      : WiFi.BSSIDstr(i).c_str());
+                *names++ = strings;
+                strings += strlen(strings) + 1;
+            }
+
+            // Sort the list
+            for (int i = 0; i < wifiNetworkCount; i++)
+            {
+                for (int j = (i+1); j < wifiNetworkCount; j++)
+                {
+                    if (strcasecmp(wifiNetworks[i], wifiNetworks[j]) > 0)
+                    {
+                        char * temp = wifiNetworks[i];
+                        wifiNetworks[i] = wifiNetworks[j];
+                        wifiNetworks[j] = temp;
+                    }
+                }
+            }
+        }
+    }
+}
+
+//----------------------------------------
+// Display the WiFi SSIDs
+//----------------------------------------
+void networkDisplayWifiSsids()
+{
+    int16_t hSpacing = 25;
+    int16_t vSpacing = 30;
+    int16_t width;
+    const char * wifiListHeader = "WiFi SSID List";
+    int16_t x = hSpacing;
+    int16_t y = vSpacing / 2;
+    int16_t yColumn;
+    int16_t yOffset;
+
+    // Initialize the display
+    display.clearDisplay();     // Clear the frame buffer (does NOT clear the physical screen)
+    display.setTextSize(vSpacing / 10); // Set text size (uint8_t, default is 1)
+
+    // Display the header
+    Serial.println(wifiListHeader);
+    width = drawText(x, y, wifiListHeader);
+    yOffset = vSpacing + (vSpacing / 2);
+    y += yOffset;
+    yColumn = y;
+
+    // Display the results
+    if (wifiNetworkCount == 0)
+    {
+        Serial.println("No networks found");
+        drawText(x, y, "No networks found");
+    }
+    else
+    {
+        // Display the WiFi SSIDs
+        for (int i = 0; i < wifiNetworkCount; i++)
+        {
+            // Start another column of SSIDs
+            if (y > (DISPLAY_HEIGHT - yOffset))
+            {
+                x = x + width + (3 * hSpacing);
+                y = yColumn;
+                width = 0;
+            }
+
+            // Display the SSID
+            Serial.printf("%2d) %s\r\n", i + 1, wifiNetworks[i]);
+            int w = drawText(x, y, wifiNetworks[i]);
+            if (w > width)
+                width = w;
+            y += vSpacing;
+        }
+    }
+
+    // Refresh the e-paper display to show changes
+    display.display();
+}
+
+//----------------------------------------
 // Display the contents of the URL
 //----------------------------------------
 bool networkDisplayUrl(const char * url)
@@ -545,6 +666,27 @@ const char * networkGetRootCaCertFromServer(const char * server)
 }
 
 //----------------------------------------
+// Count the number of WiFi SSIDs and passwords
+//----------------------------------------
+int networkCountWiFiSsidsAndPasswords(const char ** wifiSsid, const char ** wifiPass)
+{
+    int count;
+
+    // Remove empty entries
+    count = 0;
+    for (int i = 0; i < WIFI_SSID_ENTRIES; i++)
+    {
+        if ((ssid[i] != nullptr) && (ssid[i][0] != 0))
+        {
+            *wifiSsid++ = ssid[i];
+            *wifiPass++ = password[i];
+            count += 1;
+        }
+    }
+    return count;
+}
+
+//----------------------------------------
 // Read the CSV file from the network
 //----------------------------------------
 bool networkReadCsvFile(SD_CARD_WRITE_CSV_FILE writeCsvFile,
@@ -561,16 +703,7 @@ bool networkReadCsvFile(SD_CARD_WRITE_CSV_FILE writeCsvFile,
     const char * wifiSsid[WIFI_SSID_ENTRIES];
 
     // Remove empty entries
-    count = 0;
-    for (int i = 0; i < WIFI_SSID_ENTRIES; i++)
-    {
-        if ((ssid[i] != nullptr) && (ssid[i][0] != 0))
-        {
-            wifiSsid[count] = ssid[i];
-            wifiPass[count] = password[i];
-            count += 1;
-        }
-    }
+    count = networkCountWiFiSsidsAndPasswords(wifiSsid, wifiPass);
 
     // Verify that the CSV file is specified and that at least one WiFi
     // access point SSID and password are specified
@@ -1000,6 +1133,42 @@ void networkStart(int count, const char ** wifiSsid, const char ** wifiPass)
 }
 
 //----------------------------------------
+// Start the AP
+//----------------------------------------
+bool networkStartAp(int channel)
+{
+    const char * apPassword = "My-Pictures";
+    char apSsid[32];
+    int16_t hSpacing = 25;
+    IPAddress ipAddress;
+    char line[80];
+    String macAddress;
+    const char * passwordItem = "Password";
+    const char * ssidItem = "SSID";
+    bool success;
+    int16_t vSpacing;
+    int16_t x = hSpacing;
+    int16_t y;
+
+    // Get the WiFi soft AP information
+    macAddress = WiFi.macAddress();
+    ipAddress = WiFi.softAPIP();
+
+    // Start the soft AP
+    sprintf(apSsid, "%s_%02x-%02x-%02x-%02x-%02x-%02x",
+            APP_NAME, macAddress[0], macAddress[1], macAddress[2], macAddress[3],
+            macAddress[4], macAddress[5]);
+    if (WiFi.softAP(apSsid, apPassword) == false)
+    {
+        Serial.printf("ERROR: Failed to start soft AP\r\n");
+        return false;
+    }
+
+    // Update the e-paper display
+    displaySoftApData(apSsid, apPassword, ipAddress.toString().c_str());
+    return true;
+}
+
 // Select the image
 //----------------------------------------
 uint32_t selectImage(uint32_t lineCount)

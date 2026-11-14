@@ -22,7 +22,6 @@ bool otaDebugVerbose;
 uint8_t firmwareVersionMajor;
 uint8_t firmwareVersionMinor;
 
-
 //****************************************
 // Web_Frame
 //****************************************
@@ -40,6 +39,7 @@ volatile const char * firmwareUrl;
 // Public access point SSID and password
 const char * ssid[WIFI_SSID_ENTRIES];
 const char * password[WIFI_PASSWORD_ENTRIES];
+uint32_t scanMsecPerChannel;
 
 //****************************************
 // NVM Parameters
@@ -65,6 +65,7 @@ const R4A_ESP32_NVM_PARAMETER nvmParameters[] =
 
     // WiFi: Public Access Points (APs)
 // Required    Type                  Minimum     Maximum        Address                     Name            Default Value
+    {false, R4A_ESP32_NVM_PT_UINT32, 10,         10000,         &scanMsecPerChannel,        "ScanMsec",     500},
     {false, R4A_ESP32_NVM_PT_P_CHAR, 0,          0,             &ssid[0],                   "WifiSsid1",    0},
     {false, R4A_ESP32_NVM_PT_P_CHAR, 0,          0,             &password[0],               "WifiPass1",    0},
     {false, R4A_ESP32_NVM_PT_P_CHAR, 0,          0,             &ssid[1],                   "WifiSsid2",    0},

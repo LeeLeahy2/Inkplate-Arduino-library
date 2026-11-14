@@ -244,6 +244,7 @@ volatile RTC_DATA_ATTR bool firmwareUpdateSkip; // Skip firmware updates when tr
 
 #define COMMENT_CHARACTER           '#'
 
+#define APP_NAME                    "Web_Frame"
 #define CSV_FILE                    "Pictures.csv"
 #define TEMPORARY_CSV_FILE          "Temp.csv"
 
@@ -341,6 +342,9 @@ void setup()
                   0);           // Core where the task should run
     if (status != pdPASS)
         reportFatalError("Failed to create the core 0 task!");
+
+    // Check for the required parameters
+    parameterCheckRequired();
 
     // Display an image from the SD card or the network
     success = sdCardDisplayImage(NETWORK_TIMEOUT);

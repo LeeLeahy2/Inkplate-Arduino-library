@@ -78,3 +78,33 @@ bool parameterSetValue(int parameter, const char * parameterValueString)
     }
     return success;
 }
+
+//----------------------------------------
+// Check for the required parameters
+//----------------------------------------
+void parameterCheckRequired()
+{
+    const char * wifiPass[WIFI_SSID_ENTRIES];
+    const char * wifiSsid[WIFI_SSID_ENTRIES];
+
+    // Select the WiFi mode
+    WiFi.mode(WIFI_AP_STA);
+
+    // Count the number of SSIDs and passwords
+    wifiNetworkCount = networkCountWiFiSsidsAndPasswords(wifiSsid, wifiPass);
+    if (wifiNetworkCount == 0)
+    {
+        // Start the soft AP
+        networkStartAp(1);
+
+        // Get the list of WiFi networks (SSIDs)
+        networkGetWifiSsidList();
+
+        // Display the WiFi SSIDs
+        networkDisplayWifiSsids();
+while (1);
+
+        // Enter sleep mode
+        deepSleep();
+    }
+}

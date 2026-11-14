@@ -47,6 +47,54 @@ void displayBatteryVoltageOverlay()
 }
 
 //----------------------------------------
+// Display the soft AP data
+//----------------------------------------
+void displaySoftApData(const char * ssid, const char * password, const char * ipAddress)
+{
+    char line[80];
+    int vSpacing;
+    int x;
+    int y;
+
+    // Initialize the display
+    display.clearDisplay();     // Clear the frame buffer (does NOT clear the physical screen)
+    vSpacing = 50;
+    x = vSpacing;
+    display.setTextSize(vSpacing / 10); // Set text size (uint8_t, default is 1)
+
+    // Display the header
+    y = vSpacing;
+    drawText(x, y, "Use a phone, tablet or computer");
+    y += vSpacing;
+    drawText(x, y, "Connect to the following WiFi network:");
+    y += 2 * vSpacing;
+
+    // Display the SSID
+    sprintf(line, "SSID:     %s", ssid);
+    Serial.println(line);
+    drawText(x, y, line);
+    y += vSpacing;
+
+    // Display the password
+    sprintf(line, "Password: %s", password);
+    Serial.println(line);
+    drawText(x, y, line);
+    y += 2 * vSpacing;
+
+    // Display the URL header
+    drawText(x, y, "Open the following URL in the web browser:");
+    y += 2 * vSpacing;
+
+    // Display the IP address
+    sprintf(line, "URL: http://%s", ipAddress);
+    Serial.println(line);
+    drawText(x, y, line);
+
+    // Refresh the e-paper display to show changes
+    display.display();
+}
+
+//----------------------------------------
 // Draw text centered on the line
 //----------------------------------------
 uint16_t drawCenteredText(int16_t y, const char * text)
