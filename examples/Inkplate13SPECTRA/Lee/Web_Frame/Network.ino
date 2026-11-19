@@ -34,7 +34,7 @@ static const char * rootCaCert;
 // Globals
 //----------------------------------------
 
-int wifiNetworkCount;
+volatile int wifiNetworkScanCount;
 char ** wifiNetworks;
 
 //----------------------------------------
@@ -313,14 +313,14 @@ void networkGetWifiSsidList()
     WiFi.disconnect();
     delay(100);
     wifiNetworks = nullptr;
-    wifiNetworkCount = WiFi.scanNetworks(false, false, false, scanMsecPerChannel);
-    if (wifiNetworkCount)
+    wifiNetworkScanCount = WiFi.scanNetworks(false, false, false, scanMsecPerChannel);
+    if (wifiNetworkScanCount)
     {
-        Serial.printf("WiFi SSID Scan complete, %d SSIDs found\r\n", wifiNetworkCount);
+        Serial.printf("WiFi SSID Scan complete, %d SSIDs found\r\n", wifiNetworkScanCount);
 
         // Determine the buffer size
-        bytes = wifiNetworkCount * sizeof(*wifiNetworks);
-        for (int i = 0; i < wifiNetworkCount; i++)
+        bytes = wifiNetworkScanCount * sizeof(*wifiNetworks);
+        for (int i = 0; i < wifiNetworkScanCount; i++)
             bytes += strlen(WiFi.SSID(i).c_str()) + 1;
 
         // Allocate the buffer
@@ -329,8 +329,8 @@ void networkGetWifiSsidList()
         {
             // Copy the names
             names = wifiNetworks;
-            strings = (char *)&wifiNetworks[wifiNetworkCount];
-            for (int i = 0; i < wifiNetworkCount; i++)
+            strings = (char *)&wifiNetworks[wifiNetworkScanCount];
+            for (int i = 0; i < wifiNetworkScanCount; i++)
             {
                 strcpy(strings, WiFi.SSID(i).length() ? WiFi.SSID(i).c_str()
                                                       : WiFi.BSSIDstr(i).c_str());
@@ -339,9 +339,9 @@ void networkGetWifiSsidList()
             }
 
             // Sort the list
-            for (int i = 0; i < wifiNetworkCount; i++)
+            for (int i = 0; i < wifiNetworkScanCount; i++)
             {
-                for (int j = (i+1); j < wifiNetworkCount; j++)
+                for (int j = (i+1); j < wifiNetworkScanCount; j++)
                 {
                     if (strcasecmp(wifiNetworks[i], wifiNetworks[j]) > 0)
                     {
@@ -381,7 +381,7 @@ void networkDisplayWifiSsids()
     yColumn = y;
 
     // Display the results
-    if (wifiNetworkCount == 0)
+    if (wifiNetworkScanCount == 0)
     {
         Serial.println("No networks found");
         drawText(x, y, "No networks found");
@@ -389,7 +389,7 @@ void networkDisplayWifiSsids()
     else
     {
         // Display the WiFi SSIDs
-        for (int i = 0; i < wifiNetworkCount; i++)
+        for (int i = 0; i < wifiNetworkScanCount; i++)
         {
             // Start another column of SSIDs
             if (y > (DISPLAY_HEIGHT - yOffset))
@@ -668,22 +668,19 @@ const char * networkGetRootCaCertFromServer(const char * server)
 //----------------------------------------
 // Count the number of WiFi SSIDs and passwords
 //----------------------------------------
-int networkCountWiFiSsidsAndPasswords(const char ** wifiSsid, const char ** wifiPass)
+void networkCountWiFiSsidsAndPasswords()
 {
-    int count;
-
     // Remove empty entries
-    count = 0;
+    wifiNetworkCount = 0;
     for (int i = 0; i < WIFI_SSID_ENTRIES; i++)
     {
         if ((ssid[i] != nullptr) && (ssid[i][0] != 0))
         {
-            *wifiSsid++ = ssid[i];
-            *wifiPass++ = password[i];
-            count += 1;
+            wifiSsid[wifiNetworkCount] = ssid[i];
+            wifiPass[wifiNetworkCount] = password[i];
+            wifiNetworkCount += 1;
         }
     }
-    return count;
 }
 
 //----------------------------------------
@@ -693,66 +690,52 @@ bool networkReadCsvFile(SD_CARD_WRITE_CSV_FILE writeCsvFile,
                         NETWORK_PROCESS_CSV_LINES processLines,
                         uint32_t timeout)
 {
-    int count;
     NetworkClient * csvStream;
     size_t fileBytes;
     HTTPClient https;
     NetworkClientSecure secureClient;
     bool success;
-    const char * wifiPass[WIFI_SSID_ENTRIES];
-    const char * wifiSsid[WIFI_SSID_ENTRIES];
 
     // Remove empty entries
-    count = networkCountWiFiSsidsAndPasswords(wifiSsid, wifiPass);
-
-    // Verify that the CSV file is specified and that at least one WiFi
-    // access point SSID and password are specified
-    if ((csvFileUrl == nullptr) || (csvFileUrl[0] == 0))
-        Serial.printf("Enter csvFileUrl and then reboot\r\n");
-    if ((firmwareUrl == nullptr) || (firmwareUrl[0] == 0))
-        Serial.printf("Enter firmwareUrl and then reboot\r\n");
-    if (count == 0)
-        Serial.printf("Enter WiFi SSID and password and then reboot\r\n");
-
-    // Wait for required NVM parameters
-    if ((count == 0)
-        || (csvFileUrl == nullptr) || (csvFileUrl[0] == 0)
-        || (firmwareUrl == nullptr) || (firmwareUrl[0] == 0))
-    {
-        Serial.printf("Waiting for parameter entry and reboot\r\n");
-        while ((count == 0)
-            || (csvFileUrl == nullptr) || (csvFileUrl[0] == 0)
-            || (firmwareUrl == nullptr) || (firmwareUrl[0] == 0))
-        {
-        }
-    }
+    networkCountWiFiSsidsAndPasswords();
 
     // Start the network
-    networkStart(count, wifiSsid, wifiPass);
+    if (networkStart(WIFI_TIMEOUT) == false)
+    {
+        Serial.printf("ERROR: Failed to connect to WiFi network\r\n");
 
-    // Wait for the menu system to exit
-    menuWaitExit();
+        // Mark WiFi network credentials (SSID & password) as invalid
+        requiredParametersVerified = false;
 
-    // Check for firmware update
-    if (networkFirmwareUpdate(nullptr))
+        // Reboot
         r4aEsp32SystemReset();
+    }
+    else
+    {
+        // Wait for the menu system to exit
+        menuWaitExit();
 
-    // Attempt to open the .CSV file
-    csvStream = nullptr;
-    success = networkServerConnectUsingUrl((const char *)csvFileUrl,
-                                           secureClient,
-                                           https,
-                                           csvStream,
-                                           fileBytes);
-    if (success)
-        // Read and process the CSV file
-        success = networkReadCsvFileFromStream("network",
+        // Check for firmware update
+        if (networkFirmwareUpdate(nullptr))
+            r4aEsp32SystemReset();
+
+        // Attempt to open the .CSV file
+        csvStream = nullptr;
+        success = networkServerConnectUsingUrl((const char *)csvFileUrl,
+                                               secureClient,
+                                               https,
                                                csvStream,
-                                               fileBytes,
-                                               writeCsvFile,
-                                               processLines,
-                                               timeout);
-    https.end();
+                                               fileBytes);
+        if (success)
+            // Read and process the CSV file
+            success = networkReadCsvFileFromStream("network",
+                                                   csvStream,
+                                                   fileBytes,
+                                                   writeCsvFile,
+                                                   processLines,
+                                                   timeout);
+        https.end();
+    }
     return success;
 }
 
@@ -1116,20 +1099,34 @@ bool networkServerConnectUsingUrl(const char * url,
 //----------------------------------------
 // Start the network
 //----------------------------------------
-void networkStart(int count, const char ** wifiSsid, const char ** wifiPass)
+bool networkStart(uint32_t timeoutSec)
 {
+    bool success;
+
+    // Select station mode
+    Serial.println("Switching to WiFi.STA");
+    WiFi.mode(WIFI_STA);
+
     // Attempt to connect to the network
     Serial.println("Starting WiFi network");
-    while (display.connectWiFiMulti(count, wifiSsid, wifiPass) == false)
+    success = display.connectWiFiMulti(wifiNetworkCount, wifiSsid, wifiPass, timeoutSec);
+    if (success)
     {
+        // Display the network connection
+        Serial.print("Successfully connected to WiFi network ");
+        Serial.print(WiFi.SSID());
+        Serial.print(", ");
+        Serial.print(WiFi.STA.localIP().toString().c_str());
+        Serial.println("!");
     }
-
-    // Display the network connection
-    Serial.print("Successfully connected to WiFi network ");
-    Serial.print(WiFi.SSID());
-    Serial.print(", ");
-    Serial.print(WiFi.STA.localIP().toString().c_str());
-    Serial.println("!");
+    else
+    {
+        // Shutdown WiFi.STA
+        Serial.println("Stopping WiFi.STA");
+        WiFi.STA.end();
+        delay(1000);
+    }
+    return success;
 }
 
 //----------------------------------------
@@ -1138,26 +1135,18 @@ void networkStart(int count, const char ** wifiSsid, const char ** wifiPass)
 bool networkStartAp(int channel)
 {
     const char * apPassword = "My-Pictures";
-    char apSsid[32];
-    int16_t hSpacing = 25;
+    char apSsid[64];
     IPAddress ipAddress;
-    char line[80];
     String macAddress;
-    const char * passwordItem = "Password";
-    const char * ssidItem = "SSID";
-    bool success;
-    int16_t vSpacing;
-    int16_t x = hSpacing;
-    int16_t y;
 
     // Get the WiFi soft AP information
     macAddress = WiFi.macAddress();
     ipAddress = WiFi.softAPIP();
-
-    // Start the soft AP
     sprintf(apSsid, "%s_%02x-%02x-%02x-%02x-%02x-%02x",
             APP_NAME, macAddress[0], macAddress[1], macAddress[2], macAddress[3],
             macAddress[4], macAddress[5]);
+
+    // Start the soft AP
     if (WiFi.softAP(apSsid, apPassword) == false)
     {
         Serial.printf("ERROR: Failed to start soft AP\r\n");
@@ -1169,6 +1158,7 @@ bool networkStartAp(int channel)
     return true;
 }
 
+//----------------------------------------
 // Select the image
 //----------------------------------------
 uint32_t selectImage(uint32_t lineCount)

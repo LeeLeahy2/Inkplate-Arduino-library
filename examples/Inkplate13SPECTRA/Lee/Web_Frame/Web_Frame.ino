@@ -66,6 +66,7 @@
 #endif
 
 #include <arpa/inet.h>
+#include <esp_http_server.h>
 #include <LittleFS.h>           // Built-in, load and store files in flash
 #include <HTTPClient.h>
 #include <netdb.h>
@@ -196,6 +197,8 @@ class SdFatStream : public Stream
     virtual size_t write(uint8_t val) override { return 0; }
 };
 
+typedef esp_err_t (* WEB_PAGE_HANDLER)(httpd_req_t * req);
+
 //----------------------------------------
 // Globals
 //----------------------------------------
@@ -222,6 +225,14 @@ volatile RTC_DATA_ATTR bool displaySortedUrls;
 volatile RTC_DATA_ATTR bool displayUnsortedUrls;
 
 volatile RTC_DATA_ATTR bool firmwareUpdateSkip; // Skip firmware updates when true
+
+volatile bool networkCredentialsAvailable;
+volatile RTC_DATA_ATTR bool networkCredentialsVerified;
+volatile RTC_DATA_ATTR bool requiredParametersVerified;
+
+volatile int wifiNetworkCount;
+const char * wifiPass[WIFI_SSID_ENTRIES];
+const char * wifiSsid[WIFI_SSID_ENTRIES];
 
 //----------------------------------------
 // Constants
@@ -344,7 +355,8 @@ void setup()
         reportFatalError("Failed to create the core 0 task!");
 
     // Check for the required parameters
-    parameterCheckRequired();
+    if (requiredParametersVerified == false)
+        parameterGetRequired();
 
     // Display an image from the SD card or the network
     success = sdCardDisplayImage(NETWORK_TIMEOUT);

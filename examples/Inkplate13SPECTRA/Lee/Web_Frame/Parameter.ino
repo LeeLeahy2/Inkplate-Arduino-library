@@ -10,6 +10,78 @@
  **************************************************/
 
 //----------------------------------------
+// Get the required parameters
+//----------------------------------------
+void parameterGetRequired()
+{
+    bool connected;
+
+    // Count the number of SSIDs and passwords
+    networkCountWiFiSsidsAndPasswords();
+
+    // Assume none of the data is available
+    connected = false;
+    networkCredentialsAvailable = false;
+
+    // Determine if the SSID and password are valid
+    if (wifiNetworkCount)
+    {
+        // Verify the WiFi network (SSID and password)
+        Serial.println("Verifying the WiFi network credentials");
+        connected = networkStart(WIFI_TIMEOUT);
+    }
+
+    // Get a valid set of WiFi network credentials
+    while (connected == false)
+    {
+        // Select soft AP mode
+        Serial.println("Switching to soft AP mode");
+        WiFi.mode(WIFI_AP);
+
+        // Start the soft AP
+        Serial.println("Starting soft AP");
+        networkStartAp(1);
+
+        // Get the list of WiFi networks (SSIDs)
+        Serial.println("Scanning WiFi networks");
+        networkGetWifiSsidList();
+
+        // No available credentials
+        networkCredentialsAvailable = false;
+
+        // Start the web server
+        Serial.println("Starting the web-server");
+        webServerStart(webServerPageNetworkSelect);
+
+        // Wait for network credentials
+        Serial.println("Waiting for network credentials");
+        while (networkCredentialsAvailable == false)
+            delay(100);
+        delay(500);
+
+        // Stop the web server
+        Serial.println("Stopping the web-server");
+        webServerStop();
+
+        // Stop the AP
+        Serial.println("Stopping the soft AP");
+        WiFi.AP.end();
+        delay(5 * 1000);
+
+        // Update the count of SSIDs and passwords
+        networkCountWiFiSsidsAndPasswords();
+
+        // Verify the WiFi network (SSID and password)
+        Serial.println("Verifying the WiFi network credentials");
+        connected = networkStart(WIFI_TIMEOUT);
+    }
+
+    // Mark the WiFi network credentials as verified
+    Serial.printf("WiFi network credentials verified\r\n");
+    networkCredentialsVerified = true;
+}
+
+//----------------------------------------
 // Set a parameter's value
 //----------------------------------------
 bool parameterSetValue(int parameter, const char * parameterValueString)
@@ -77,34 +149,4 @@ bool parameterSetValue(int parameter, const char * parameterValueString)
             break;
     }
     return success;
-}
-
-//----------------------------------------
-// Check for the required parameters
-//----------------------------------------
-void parameterCheckRequired()
-{
-    const char * wifiPass[WIFI_SSID_ENTRIES];
-    const char * wifiSsid[WIFI_SSID_ENTRIES];
-
-    // Select the WiFi mode
-    WiFi.mode(WIFI_AP_STA);
-
-    // Count the number of SSIDs and passwords
-    wifiNetworkCount = networkCountWiFiSsidsAndPasswords(wifiSsid, wifiPass);
-    if (wifiNetworkCount == 0)
-    {
-        // Start the soft AP
-        networkStartAp(1);
-
-        // Get the list of WiFi networks (SSIDs)
-        networkGetWifiSsidList();
-
-        // Display the WiFi SSIDs
-        networkDisplayWifiSsids();
-while (1);
-
-        // Enter sleep mode
-        deepSleep();
-    }
 }
