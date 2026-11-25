@@ -226,6 +226,8 @@ volatile RTC_DATA_ATTR bool displayUnsortedUrls;
 
 volatile RTC_DATA_ATTR bool firmwareUpdateSkip; // Skip firmware updates when true
 
+volatile bool csvFileUrlAvailable;
+volatile RTC_DATA_ATTR bool csvFileUrlVerified;
 volatile bool networkCredentialsAvailable;
 volatile RTC_DATA_ATTR bool networkCredentialsVerified;
 volatile RTC_DATA_ATTR bool requiredParametersVerified;

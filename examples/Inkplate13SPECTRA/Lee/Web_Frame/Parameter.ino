@@ -15,6 +15,7 @@
 void parameterGetRequired()
 {
     bool connected;
+    HTTPClient https;
 
     // Count the number of SSIDs and passwords
     networkCountWiFiSsidsAndPasswords();
@@ -22,6 +23,7 @@ void parameterGetRequired()
     // Assume none of the data is available
     connected = false;
     networkCredentialsAvailable = false;
+    csvFileUrlAvailable = false;
 
     // Determine if the SSID and password are valid
     if (wifiNetworkCount)
@@ -79,6 +81,42 @@ void parameterGetRequired()
     // Mark the WiFi network credentials as verified
     Serial.printf("WiFi network credentials verified\r\n");
     networkCredentialsVerified = true;
+
+    // Verify the CSV file URL
+    while (csvFileUrlVerified == false)
+    {
+        if (csvFileUrl)
+        {
+            Serial.println("Verifying the CSV file URL");
+            csvFileUrlVerified = https.begin((const char *)csvFileUrl);
+            https.end();
+            if (csvFileUrlVerified)
+                break;
+        }
+
+        // The CSV file URL is invalid
+        // Displaying the WiFi network credentials
+        webServerDisplayWifiData();
+
+        // Start the web server
+        Serial.println("Starting the web-server");
+        csvFileUrlAvailable = false;
+        if (webServerStart(webServerPageCsvFileUrlGet) == false)
+            Serial.printf("ERROR: Failed to start the web server!\r\n");
+
+        // Wait for CSV file URL
+        Serial.println("Waiting for CSV file URL");
+        while (csvFileUrlAvailable == false)
+            delay(100);
+        delay(500);
+
+        // Stop the web server
+        Serial.println("Stopping the web-server");
+        webServerStop();
+    }
+
+    // Mark the CSV file URL as verified
+    Serial.printf("CSV file URL verified\r\n");
 }
 
 //----------------------------------------

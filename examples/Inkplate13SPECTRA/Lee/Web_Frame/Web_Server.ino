@@ -16,10 +16,12 @@
 static const char *TAG = "WEB_SERVER";
 
 #define WEB_PAGE_CSV_FILE_URL_SAVE          "CSV_File_URL_Save"
+#define WEB_PAGE_FIRMWARE_URL_SAVE          "Firmware_URL_Save"
 #define WEB_PAGE_NETWORK_SAVE               "Network_Save"
 #define WEB_PAGE_PASSWORD_SAVE              "Password_Save"
 
 #define WEB_SERVER_PARAMETER_CSV_FILE_URL   "CSV_File_URL"
+#define WEB_SERVER_PARAMETER_FIRMWARE_URL   "Firmware_URL"
 #define WEB_SERVER_PARAMETER_PASSWORD       "Password"
 #define WEB_SERVER_PARAMETER_SSID           "SSID"
 
@@ -30,6 +32,20 @@ static const char *TAG = "WEB_SERVER";
 static httpd_handle_t webServerHandle;
 
 static WEB_PAGE_HANDLER webServerRootPageRoutine;
+
+//----------------------------------------
+// Display the WiFi data
+//----------------------------------------
+void webServerDisplayWifiData()
+{
+    IPAddress ipAddress;
+
+    // Get the WiFi information
+    ipAddress = WiFi.localIP();
+
+    // Update the e-paper display
+    displaySoftApData(ssid[0], password[0], ipAddress.toString().c_str());
+}
 
 //----------------------------------------
 // Get parameters from the request
@@ -120,6 +136,104 @@ esp_err_t webServerPageCsvFileUrlGet(httpd_req_t *req)
     page += "\" name=\"";
     page += WEB_SERVER_PARAMETER_CSV_FILE_URL;
     page += "\" placeholder=\"Enter the CSV file URL\">\n";
+    page += "      <button type=\"submit\">Save</button>\n";
+    page += "    </form>\n";
+    page += "  </body>\n";
+    page += "</html>\n";
+
+    // Send the web page
+    requestStatus = httpd_resp_send(req, page.c_str(), HTTPD_RESP_USE_STRLEN);
+    return requestStatus;
+}
+
+//----------------------------------------
+// Save the CSV file URL
+//----------------------------------------
+esp_err_t webServerPageCsvFileUrlSave(httpd_req_t *req)
+{
+    esp_err_t requestStatus;
+    char temp[128];
+    char * value;
+
+    // Get the CSV file URL parameter
+    requestStatus = webServerPageProcessParameter(req,
+                                                  WEB_SERVER_PARAMETER_CSV_FILE_URL,
+                                                  temp,
+                                                  sizeof(temp),
+                                                  &value);
+    if (requestStatus == ESP_OK)
+    {
+        char * csvUrl;
+        const R4A_ESP32_NVM_PARAMETER * nvmParam;
+
+        // Replace special characters in URL
+        csvUrl = (char *)malloc(strlen(value) + 1);
+        webServerReplaceSpecialCharacters(value, csvUrl);
+
+        // Save the CSV file URL value
+        nvmParam = r4aEsp32NvmParameterLookup(nvmParameters,
+                                              nvmParameterCount,
+                                              "csvFileUrl",
+                                              nullptr);
+        requestStatus = r4aEsp32NvmParameterSet(parameterFilePath,
+                                                nvmParameters,
+                                                nvmParameterCount,
+                                                nvmParam,
+                                                csvUrl,
+                                                nullptr,
+                                                false) ? ESP_OK : ESP_FAIL;
+        free(csvUrl);
+
+        // Display the get firmware URL page
+        requestStatus = webServerPageFirmwareUrlGet(req);
+    }
+    else
+        // Display the get CSV file URL page
+        requestStatus = webServerPageCsvFileUrlGet(req);
+
+    return requestStatus;
+}
+
+//----------------------------------------
+// Request Firmware URL
+//----------------------------------------
+esp_err_t webServerPageFirmwareUrlGet(httpd_req_t *req)
+{
+    char defaultFirmwareUrl[strlen((const char *)csvFileUrl) + strlen(APP_NAME) + 1];
+    int i;
+    String page;
+    esp_err_t requestStatus;
+
+    // Build the default firmware URL
+    strcpy(defaultFirmwareUrl, (const char *)csvFileUrl);
+    for (i = strlen(defaultFirmwareUrl) - 1; i >= 0; i--)
+    {
+        if (defaultFirmwareUrl[i] == '/')
+            break;
+    }
+    defaultFirmwareUrl[++i] = 0;
+    strcat(defaultFirmwareUrl, APP_NAME);
+
+    // Build the web page
+    page = "<html>\n";
+    page += "  <head>\n";
+    page += "    <title>Get Firmware URL</title>\n";
+    page += "  </head>\n";
+    page += "  <body>\n";
+    page += "    <h1>Get Firmware URL</h1>\n";
+    page += "    <form action=\"";
+    page += WEB_PAGE_FIRMWARE_URL_SAVE;
+    page += "\" method=\"post\">\n";
+    page += "      <label for=\"";
+    page += WEB_SERVER_PARAMETER_FIRMWARE_URL;
+    page += "\">Enter the Firmware URL:</label>\n";
+    page += "      <input type=\"text\" id=\"";
+    page += WEB_SERVER_PARAMETER_FIRMWARE_URL;
+    page += "\" name=\"";
+    page += WEB_SERVER_PARAMETER_FIRMWARE_URL;
+    page += "\" placeholder=\"";
+    page += defaultFirmwareUrl;
+    page += "\">\n";
     page += "      <button type=\"submit\">Save</button>\n";
     page += "    </form>\n";
     page += "  </body>\n";
@@ -371,6 +485,15 @@ const httpd_uri_t uriRoot =
     .user_ctx = NULL
 };
 
+// Get CSV file URL
+const httpd_uri_t uriCsvFileUrlSave =
+{
+    .uri      = "/"WEB_PAGE_CSV_FILE_URL_SAVE,
+    .method   = HTTP_POST,
+    .handler  = webServerPageCsvFileUrlSave,
+    .user_ctx = NULL
+};
+
 // Save WiFi network SSID
 const httpd_uri_t uriNetworkSave =
 {
@@ -388,6 +511,38 @@ const httpd_uri_t uriPasswordSave =
     .handler  = webServerPagePasswordSave,
     .user_ctx = NULL
 };
+
+//----------------------------------------
+// Replace special characters in URL
+//----------------------------------------
+void webServerReplaceSpecialCharacters(const char * value, char * url)
+{
+    int pos = 0;
+    for (int i = 0; i < strlen(value); i++)
+    {
+        // Locate a special character
+        if (value[i] != '%')
+        {
+            // Save this character
+            url[pos++] = value[i];
+            continue;
+        }
+
+        // Skip over the percent sign (%)
+        i += 1;
+
+        // Get the special character value
+        int hexNumber;
+        sscanf(&value[i], "%2x", &hexNumber);
+        i += 1;
+
+        // Save the character
+        url[pos++] = (char)hexNumber;
+    }
+
+    // Zero-terminate the URL string
+    url[pos] = 0;
+}
 
 //----------------------------------------
 // Start the web server
@@ -428,6 +583,9 @@ bool webServerStart(WEB_PAGE_HANDLER pageRoutine)
             if (status != ESP_OK)
                 break;
             status = httpd_register_uri_handler(webServerHandle, &uriPasswordSave);
+            if (status != ESP_OK)
+                break;
+            status = httpd_register_uri_handler(webServerHandle, &uriCsvFileUrlSave);
             success = (status == ESP_OK);
         } while (0);
     }
