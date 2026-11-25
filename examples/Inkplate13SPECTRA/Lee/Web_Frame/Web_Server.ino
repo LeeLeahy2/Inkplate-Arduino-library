@@ -16,7 +16,9 @@
 static const char *TAG = "WEB_SERVER";
 
 #define WEB_PAGE_NETWORK_SAVE               "Network_Save"
+#define WEB_PAGE_PASSWORD_SAVE              "Password_Save"
 
+#define WEB_SERVER_PARAMETER_PASSWORD       "Password"
 #define WEB_SERVER_PARAMETER_SSID           "SSID"
 
 //----------------------------------------
@@ -26,6 +28,40 @@ static const char *TAG = "WEB_SERVER";
 static httpd_handle_t webServerHandle;
 
 static WEB_PAGE_HANDLER webServerRootPageRoutine;
+
+//----------------------------------------
+// Get parameters from the request
+//----------------------------------------
+esp_err_t webServeGetParameters(httpd_req_t *req,
+                                char * &buffer,
+                                size_t &length)
+{
+    int bytesReceived;
+    esp_err_t requestStatus;
+
+    do
+    {
+        requestStatus = ESP_FAIL;
+
+        // Get the size of the parameters
+        length = req->content_len;
+
+        // Allocate the buffer
+        buffer = (char *)malloc(length + 1);
+        if (buffer == nullptr)
+            break;
+
+        // Copy the parameters
+        bytesReceived = httpd_req_recv(req, buffer, req->content_len);
+        if (bytesReceived <= 0)
+            break;
+
+        // Zero terminate the parameter string
+        buffer[length] = 0;
+        requestStatus = ESP_OK;
+    } while (0);
+    return requestStatus;
+}
 
 //----------------------------------------
 // Generate the Not Found page
@@ -53,6 +89,50 @@ esp_err_t webServerHandlerPageNotFound(httpd_req_t *req, httpd_err_code_t err)
     requestStatus = httpd_resp_send(req, htmlResponse.c_str(), htmlResponse.length());
 
     // Return ESP_OK to indicate the error was handled successfully
+    return requestStatus;
+}
+
+//----------------------------------------
+// Save the WiFi network (SSID)
+//----------------------------------------
+esp_err_t webServerPageNetworkSave(httpd_req_t *req)
+{
+    int index;
+    esp_err_t requestStatus;
+    char temp[128];
+    char * value;
+
+    // Get the SSID parameter
+    requestStatus = webServerPageProcessParameter(req,
+                                                  WEB_SERVER_PARAMETER_SSID,
+                                                  temp,
+                                                  sizeof(temp),
+                                                  &value);
+    if ((requestStatus == ESP_OK) && (sscanf(value, "%d", &index) == 1)
+        && (index >= 0) && (index < wifiNetworkScanCount))
+    {
+        const R4A_ESP32_NVM_PARAMETER * nvmParam;
+
+        // Save the SSID value
+        nvmParam = r4aEsp32NvmParameterLookup(nvmParameters,
+                                              nvmParameterCount,
+                                              "wifiSsid1",
+                                              nullptr);
+        requestStatus = r4aEsp32NvmParameterSet(parameterFilePath,
+                                                nvmParameters,
+                                                nvmParameterCount,
+                                                nvmParam,
+                                                wifiNetworks[index],
+                                                nullptr,
+                                                false) ? ESP_OK : ESP_FAIL;
+
+        // Display the get password page
+        requestStatus = webServerPagePasswordGet(req);
+    }
+    else
+        // Display the select network page
+        requestStatus = webServerPageNetworkSelect(req);
+
     return requestStatus;
 }
 
@@ -107,6 +187,79 @@ esp_err_t webServerPageNetworkSelect(httpd_req_t *req)
 }
 
 //----------------------------------------
+// Request WiFi password
+//----------------------------------------
+esp_err_t webServerPagePasswordGet(httpd_req_t *req)
+{
+    String page;
+    esp_err_t requestStatus;
+
+    // Build the web page
+    page = "<html>\n";
+    page += "  <head>\n";
+    page += "    <title>Get ";
+    page += ssid[0];
+    page += " Password</title>\n";
+    page += "  </head>\n";
+    page += "  <body>\n";
+    page += "    <h1>Get Password</h1>\n";
+    page += "    <form action=\"";
+    page += WEB_PAGE_PASSWORD_SAVE;
+    page += "\" method=\"post\">\n";
+    page += "      <label for=\"";
+    page += WEB_SERVER_PARAMETER_PASSWORD;
+    page += "\">Enter the WiFi password:</label>\n";
+    page += "      <input type=\"text\" id=\"";
+    page += WEB_SERVER_PARAMETER_PASSWORD;
+    page += "\" name=\"";
+    page += WEB_SERVER_PARAMETER_PASSWORD;
+    page += "\" placeholder=\"Enter your Wifi Password\">\n";
+    page += "      <button type=\"submit\">Save</button>\n";
+    page += "    </form>\n";
+    page += "  </body>\n";
+    page += "</html>\n";
+
+    // Send the web page
+    requestStatus = httpd_resp_send(req, page.c_str(), HTTPD_RESP_USE_STRLEN);
+    return requestStatus;
+}
+
+//----------------------------------------
+// Process the parameter
+//----------------------------------------
+esp_err_t webServerPageProcessParameter(httpd_req_t *req,
+                                        const char * parameterName,
+                                        char * value,
+                                        size_t valueBytes,
+                                        char ** parameterValueAddress
+                                        )
+{
+    char * buffer;
+    size_t length;
+    esp_err_t requestStatus;
+
+    // Get the parameter string from the URL
+    *parameterValueAddress = nullptr;
+    requestStatus = webServeGetParameters(req, buffer, length);
+    if ((requestStatus == ESP_OK) && length)
+    {
+        // Get the parameter value
+        requestStatus = httpd_query_key_value(buffer,
+                                              parameterName,
+                                              value,
+                                              valueBytes);
+        if (requestStatus == ESP_OK)
+            // Set the parameter value
+            *parameterValueAddress = value;
+    }
+
+    // Done with the parameter string
+    if (buffer)
+        free(buffer);
+    return requestStatus;
+}
+
+//----------------------------------------
 // Display the root ("/") web page
 //----------------------------------------
 esp_err_t webServerPageRoot(httpd_req_t *req)
@@ -134,6 +287,15 @@ const httpd_uri_t uriRoot =
     .uri      = "/",
     .method   = HTTP_GET,
     .handler  = webServerPageRoot,
+    .user_ctx = NULL
+};
+
+// Save WiFi network SSID
+const httpd_uri_t uriNetworkSave =
+{
+    .uri      = "/"WEB_PAGE_NETWORK_SAVE,
+    .method   = HTTP_POST,
+    .handler  = webServerPageNetworkSave,
     .user_ctx = NULL
 };
 
@@ -170,6 +332,9 @@ bool webServerStart(WEB_PAGE_HANDLER pageRoutine)
             // Register the web pages
             Serial.println("Registering the web page handlers");
             status = httpd_register_uri_handler(webServerHandle, &uriRoot);
+            if (status != ESP_OK)
+                break;
+            status = httpd_register_uri_handler(webServerHandle, &uriNetworkSave);
             success = (status == ESP_OK);
         } while (0);
     }
