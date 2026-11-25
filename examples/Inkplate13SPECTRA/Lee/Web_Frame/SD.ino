@@ -466,7 +466,12 @@ bool sdCardDisplayImage(uint32_t timeout)
         success = true;
 
         // Init SD card. Display if SD card is init propery or not.
-        if (display.sdCardInit() == false)
+        if ((display.sdCardInit() == false)
+            && (display.getSdFat().begin(SdSpiConfig(10,
+                                                     SHARED_SPI,
+                                                     SD_SCK_MHZ(25),
+                                                     display.getSPIptr())) == false))
+
         {
             Serial.println("Warning: Failed to initialize the SD card");
             success = false;
