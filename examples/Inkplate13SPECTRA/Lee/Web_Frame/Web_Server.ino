@@ -15,9 +15,11 @@
 
 static const char *TAG = "WEB_SERVER";
 
+#define WEB_PAGE_CSV_FILE_URL_SAVE          "CSV_File_URL_Save"
 #define WEB_PAGE_NETWORK_SAVE               "Network_Save"
 #define WEB_PAGE_PASSWORD_SAVE              "Password_Save"
 
+#define WEB_SERVER_PARAMETER_CSV_FILE_URL   "CSV_File_URL"
 #define WEB_SERVER_PARAMETER_PASSWORD       "Password"
 #define WEB_SERVER_PARAMETER_SSID           "SSID"
 
@@ -89,6 +91,42 @@ esp_err_t webServerHandlerPageNotFound(httpd_req_t *req, httpd_err_code_t err)
     requestStatus = httpd_resp_send(req, htmlResponse.c_str(), htmlResponse.length());
 
     // Return ESP_OK to indicate the error was handled successfully
+    return requestStatus;
+}
+
+//----------------------------------------
+// Request CSV file URL
+//----------------------------------------
+esp_err_t webServerPageCsvFileUrlGet(httpd_req_t *req)
+{
+    String page;
+    esp_err_t requestStatus;
+
+    // Build the web page
+    page = "<html>\n";
+    page += "  <head>\n";
+    page += "    <title>Get CSV File URL</title>\n";
+    page += "  </head>\n";
+    page += "  <body>\n";
+    page += "    <h1>Get CSV File URL</h1>\n";
+    page += "    <form action=\"";
+    page += WEB_PAGE_CSV_FILE_URL_SAVE;
+    page += "\" method=\"post\">\n";
+    page += "      <label for=\"";
+    page += WEB_SERVER_PARAMETER_CSV_FILE_URL;
+    page += "\">Enter the CSV file URL:</label>\n";
+    page += "      <input type=\"text\" id=\"";
+    page += WEB_SERVER_PARAMETER_CSV_FILE_URL;
+    page += "\" name=\"";
+    page += WEB_SERVER_PARAMETER_CSV_FILE_URL;
+    page += "\" placeholder=\"Enter the CSV file URL\">\n";
+    page += "      <button type=\"submit\">Save</button>\n";
+    page += "    </form>\n";
+    page += "  </body>\n";
+    page += "</html>\n";
+
+    // Send the web page
+    requestStatus = httpd_resp_send(req, page.c_str(), HTTPD_RESP_USE_STRLEN);
     return requestStatus;
 }
 
@@ -225,6 +263,49 @@ esp_err_t webServerPagePasswordGet(httpd_req_t *req)
 }
 
 //----------------------------------------
+// Save the WiFi password
+//----------------------------------------
+esp_err_t webServerPagePasswordSave(httpd_req_t *req)
+{
+    esp_err_t requestStatus;
+    char temp[128];
+    char * value;
+
+    // Get the password parameter
+    requestStatus = webServerPageProcessParameter(req,
+                                                  WEB_SERVER_PARAMETER_PASSWORD,
+                                                  temp,
+                                                  sizeof(temp),
+                                                  &value);
+    if (requestStatus == ESP_OK)
+    {
+        const R4A_ESP32_NVM_PARAMETER * nvmParam;
+
+        // Save the password value
+        nvmParam = r4aEsp32NvmParameterLookup(nvmParameters,
+                                              nvmParameterCount,
+                                              "wifiPass1",
+                                              nullptr);
+        requestStatus = r4aEsp32NvmParameterSet(parameterFilePath,
+                                                nvmParameters,
+                                                nvmParameterCount,
+                                                nvmParam,
+                                                value,
+                                                nullptr,
+                                                false) ? ESP_OK : ESP_FAIL;
+
+        // Display the get CSV file URL page
+        if (requestStatus == ESP_OK)
+            requestStatus = webServerPageCsvFileUrlGet(req);
+    }
+    else
+        // Display the password page
+        requestStatus = webServerPagePasswordGet(req);
+
+    return requestStatus;
+}
+
+//----------------------------------------
 // Process the parameter
 //----------------------------------------
 esp_err_t webServerPageProcessParameter(httpd_req_t *req,
@@ -299,6 +380,15 @@ const httpd_uri_t uriNetworkSave =
     .user_ctx = NULL
 };
 
+// Save WiFi password
+const httpd_uri_t uriPasswordSave =
+{
+    .uri      = "/"WEB_PAGE_PASSWORD_SAVE,
+    .method   = HTTP_POST,
+    .handler  = webServerPagePasswordSave,
+    .user_ctx = NULL
+};
+
 //----------------------------------------
 // Start the web server
 //----------------------------------------
@@ -335,6 +425,9 @@ bool webServerStart(WEB_PAGE_HANDLER pageRoutine)
             if (status != ESP_OK)
                 break;
             status = httpd_register_uri_handler(webServerHandle, &uriNetworkSave);
+            if (status != ESP_OK)
+                break;
+            status = httpd_register_uri_handler(webServerHandle, &uriPasswordSave);
             success = (status == ESP_OK);
         } while (0);
     }
