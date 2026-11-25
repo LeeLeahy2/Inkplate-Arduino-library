@@ -16,6 +16,7 @@ void parameterGetRequired()
 {
     bool connected;
     HTTPClient https;
+    char * url;
 
     // Count the number of SSIDs and passwords
     networkCountWiFiSsidsAndPasswords();
@@ -24,6 +25,7 @@ void parameterGetRequired()
     connected = false;
     networkCredentialsAvailable = false;
     csvFileUrlAvailable = false;
+    firmwareUrlAvailable = false;
 
     // Determine if the SSID and password are valid
     if (wifiNetworkCount)
@@ -117,6 +119,78 @@ void parameterGetRequired()
 
     // Mark the CSV file URL as verified
     Serial.printf("CSV file URL verified\r\n");
+
+    // Verify the firmware URL
+    url = nullptr;
+    while (firmwareUrlVerified == false)
+    {
+        // Free the URL
+        if (url)
+        {
+            free(url);
+            url = nullptr;
+        }
+
+        // Copy the firmware URL
+        if (firmwareUrl)
+        {
+            int pos;
+
+            url = (char *)malloc(strlen((const char *)firmwareUrl) + 1);
+            if (url)
+            {
+                strcpy(url, (const char *)firmwareUrl);
+
+                // Remove the APP name
+                pos = strlen(url) + 1;
+                while (pos && (url[pos - 1] != '/'))
+                    pos -= 1;
+                url[pos] = 0;
+            }
+        }
+
+        if (url)
+        {
+            Serial.println("Verifying the firmware URL");
+            firmwareUrlVerified = https.begin((const char *)url);
+            https.end();
+            if (firmwareUrlVerified)
+                break;
+        }
+
+        // The firmware URL is invalid
+        // Displaying the WiFi network credentials
+        webServerDisplayWifiData();
+
+        // Start the web server
+        Serial.println("Starting the web-server");
+        firmwareUrlAvailable = false;
+        if (webServerStart(webServerPageFirmwareUrlGet) == false)
+            Serial.printf("ERROR: Failed to start the web server!\r\n");
+
+        // Wait for firmware URL
+        Serial.println("Waiting for firmware URL");
+        while (firmwareUrlAvailable == false)
+            delay(100);
+        delay(500);
+
+        // Stop the web server
+        Serial.println("Stopping the web-server");
+        webServerStop();
+    }
+
+    // Free the URL
+    if (url)
+    {
+        free(url);
+        url = nullptr;
+    }
+
+    // Mark the firmware URL as verified
+    Serial.printf("Firmware URL verified\r\n");
+
+    // Mark the required parameters as available
+    requiredParametersVerified = true;
 }
 
 //----------------------------------------

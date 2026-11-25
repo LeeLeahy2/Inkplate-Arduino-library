@@ -245,6 +245,54 @@ esp_err_t webServerPageFirmwareUrlGet(httpd_req_t *req)
 }
 
 //----------------------------------------
+// Save the firmware URL
+//----------------------------------------
+esp_err_t webServerPageFirmwareUrlSave(httpd_req_t *req)
+{
+    esp_err_t requestStatus;
+    char temp[128];
+    char * value;
+
+    // Get the firmware URL parameter
+    requestStatus = webServerPageProcessParameter(req,
+                                                  WEB_SERVER_PARAMETER_FIRMWARE_URL,
+                                                  temp,
+                                                  sizeof(temp),
+                                                  &value);
+    if (requestStatus == ESP_OK)
+    {
+        char * defaultFirmwareUrl;
+        const R4A_ESP32_NVM_PARAMETER * nvmParam;
+
+        // Replace special characters in URL
+        defaultFirmwareUrl = (char *)malloc(strlen(value) + 1);
+        webServerReplaceSpecialCharacters(value, defaultFirmwareUrl);
+
+        // Save the CSV file URL value
+        nvmParam = r4aEsp32NvmParameterLookup(nvmParameters,
+                                              nvmParameterCount,
+                                              "firmwareUrl",
+                                              nullptr);
+        requestStatus = r4aEsp32NvmParameterSet(parameterFilePath,
+                                                nvmParameters,
+                                                nvmParameterCount,
+                                                nvmParam,
+                                                defaultFirmwareUrl,
+                                                nullptr,
+                                                false) ? ESP_OK : ESP_FAIL;
+        free(defaultFirmwareUrl);
+
+        // Start displaying the pictures
+        requestStatus = webServerStartStation(req);
+    }
+    else
+        // Display the get CSV file URL page
+        requestStatus = webServerPageCsvFileUrlGet(req);
+
+    return requestStatus;
+}
+
+//----------------------------------------
 // Save the WiFi network (SSID)
 //----------------------------------------
 esp_err_t webServerPageNetworkSave(httpd_req_t *req)
@@ -494,6 +542,15 @@ const httpd_uri_t uriCsvFileUrlSave =
     .user_ctx = NULL
 };
 
+// Save Firmware URL
+const httpd_uri_t uriFirmwareUrlSave =
+{
+    .uri      = "/"WEB_PAGE_FIRMWARE_URL_SAVE,
+    .method   = HTTP_POST,
+    .handler  = webServerPageFirmwareUrlSave,
+    .user_ctx = NULL
+};
+
 // Save WiFi network SSID
 const httpd_uri_t uriNetworkSave =
 {
@@ -586,10 +643,47 @@ bool webServerStart(WEB_PAGE_HANDLER pageRoutine)
             if (status != ESP_OK)
                 break;
             status = httpd_register_uri_handler(webServerHandle, &uriCsvFileUrlSave);
+            if (status != ESP_OK)
+                break;
+            status = httpd_register_uri_handler(webServerHandle, &uriFirmwareUrlSave);
             success = (status == ESP_OK);
         } while (0);
     }
     return success;
+}
+
+//----------------------------------------
+// Connect to the specified access point
+//----------------------------------------
+esp_err_t webServerStartStation(httpd_req_t *req)
+{
+    String page;
+    esp_err_t requestStatus;
+
+    // Build the web page
+    page = "<html>\n";
+    page += "  <head>\n";
+    page += "    <title>Connect to WiFi network (SSID)</title>\n";
+    page += "  </head>\n";
+    page += "  <body>\n";
+    page += "    <h1>Connecting to ";
+    page += ssid[0];
+    page += "</h1>\n";
+    page += "  </body>\n";
+    page += "</html>\n";
+
+    // Send the web page
+    requestStatus = httpd_resp_send(req, page.c_str(), HTTPD_RESP_USE_STRLEN);
+
+    // Tell the upper layer that it time to verify the connection
+    if (requestStatus == ESP_OK)
+    {
+        networkCredentialsAvailable = true;
+        csvFileUrlAvailable = true;
+        firmwareUrlAvailable = true;
+    }
+
+    return requestStatus;
 }
 
 //----------------------------------------
