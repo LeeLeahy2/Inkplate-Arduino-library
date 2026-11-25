@@ -1,0 +1,10 @@
+------------------------------------------------------
+                    Work List
+------------------------------------------------------
+
+* Add table of servers and rootCaCert
+* Add routine to get rootCaCert from server
+* In networkFirmwareOpenUrl, lookup rootCaCert
+* In networkReadCsvFile, lookup rootCaCert
+* Add MQTT to send picture text
+
