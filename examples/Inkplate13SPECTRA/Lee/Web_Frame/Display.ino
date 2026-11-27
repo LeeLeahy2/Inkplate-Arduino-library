@@ -1,0 +1,137 @@
+/**
+ **************************************************
+ * @file        Display.ino
+ * @brief       Display images and text on the e-paper device.
+ *
+ * @details     Support routines to display images and text on the e-paper
+ *              device.
+ *
+ * @author      Lee Leahy
+ * @date        2026-10-16
+ **************************************************/
+
+//----------------------------------------
+// Display the battery voltage at the bottom of the screen
+//----------------------------------------
+void displayBatteryVoltageOverlay()
+{
+    uint16_t h;
+    int16_t hRect;
+    size_t length;
+    uint16_t w;
+    int16_t wRect;
+    int16_t x;
+    int16_t x1;
+    int16_t y;
+    int16_t y1;
+
+    // Determine the text size
+    display.setTextSize(2);
+    display.getTextBounds(batteryVoltageString, 0, 0, &x1, &y1, &w, &h);
+
+    // Add the white background for the text
+    length = strlen(batteryVoltageString);
+    hRect = (6 * h) / 4;
+    wRect = ((length + 1) * w) / length;
+    x = (DISPLAY_WIDTH - wRect) / 2;
+    y = DISPLAY_HEIGHT - hRect;
+    display.setCursor(x, y);
+    display.fillRect(x, y, wRect, hRect, INKPLATE_WHITE);
+
+    // Add the battery voltage text
+    x = (DISPLAY_WIDTH - w) / 2;
+    y = DISPLAY_HEIGHT - ((5 * h) / 4);
+    display.setCursor(x, y);
+    display.setTextColor(INKPLATE_BLACK);
+    display.print(batteryVoltageString);
+}
+
+//----------------------------------------
+// Draw text centered on the line
+//----------------------------------------
+uint16_t drawCenteredText(int16_t y, const char * text)
+{
+    uint16_t h;
+    uint16_t w;
+    int16_t x;
+    int16_t x1;
+    int16_t y1;
+
+    // Calculate bounds starting at dummy coordinate (0, 0)
+    display.getTextBounds(text, 0, 0, &x1, &y1, &w, &h);
+
+    // Center the text horizontally
+    x = (DISPLAY_WIDTH - w) / 2;
+    display.setCursor(x, y);
+    display.print(text);
+    return w;
+}
+
+//----------------------------------------
+// Draw text centered on the line
+//----------------------------------------
+uint16_t drawText(int16_t x, int16_t y, const char * text)
+{
+    uint16_t h;
+    uint16_t w;
+    int16_t x1;
+    int16_t y1;
+
+    // Calculate bounds starting at dummy coordinate (0, 0)
+    display.getTextBounds(text, 0, 0, &x1, &y1, &w, &h);
+
+    // Display the text
+    display.setCursor(x, y);
+    display.print(text);
+    return w;
+}
+
+//----------------------------------------
+// Request the USB cable
+//----------------------------------------
+void requestUsbCable(const char * batteryVoltageString)
+{
+    uint32_t milliseconds;
+    uint32_t seconds;
+    uint32_t startMsec;
+    int16_t x = 25;
+    int16_t y = 0;
+    int16_t vSpacing = 200;
+
+    // Request USB cable
+    startMsec = millis();
+    y += vSpacing;
+    display.clearDisplay();     // Clear the frame buffer (does NOT clear the physical screen)
+    display.setTextSize(20);    // Set text size (uint8_t, default is 1)
+    drawCenteredText(y, "Plug In");
+
+    y += vSpacing;
+    drawCenteredText(y, "USB Cable");
+
+    // Display the voltage
+    y += vSpacing;
+    y += vSpacing;
+    display.setTextSize(18);    // Set text size (uint8_t, default is 1)
+    drawCenteredText(y, batteryVoltageString);
+
+    // Display the time required to update the frame buffer
+    milliseconds = millis() - startMsec;
+    seconds = milliseconds / MILLISECONDS_IN_A_SECOND;
+    milliseconds -= seconds * MILLISECONDS_IN_A_SECOND;
+    Serial.printf("%d.%03d seconds to write the frame buffer\r\n",
+                  seconds, milliseconds);
+
+    // Refresh the e-paper display to show changes
+    startMsec = millis();
+    display.display();
+
+    // Display the time required to update the e-paper display
+    milliseconds = millis() - startMsec;
+    seconds = milliseconds / MILLISECONDS_IN_A_SECOND;
+    milliseconds -= seconds * MILLISECONDS_IN_A_SECOND;
+    Serial.printf("%d.%03d seconds to copy the frame buffer to e-paper\r\n",
+                  seconds, milliseconds);
+
+    // Enter sleep mode
+    deepSleep();
+}
