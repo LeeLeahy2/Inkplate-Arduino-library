@@ -115,6 +115,12 @@ bool sdCardCompareFiles(const FILE_INFO ** fileTable,
                         success = false;
                         break;
                     }
+                    if ((ssize_t)fileBytes <= 0)
+                    {
+                        Serial.println("ERROR: Web server did not report a file size.");
+                        success = false;
+                        break;
+                    }
 
                     // Check for the file on the SD card
                     if (diff == 0)

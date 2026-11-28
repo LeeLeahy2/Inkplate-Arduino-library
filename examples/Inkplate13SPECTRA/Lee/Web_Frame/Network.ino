@@ -936,11 +936,6 @@ bool networkServerConnectUsingUrl(const char * url,
         fileBytes = https.getSize();
         if (debugPrint)
             debugPrint->printf("File size: %d (0x%08x) bytes\r\n", fileBytes, fileBytes);
-        if ((ssize_t)fileBytes <= 0)
-        {
-            Serial.println("ERROR: Web server did not report a file size.");
-            break;
-        }
 
         // Get the stream
         stream = https.getStreamPtr();
@@ -1029,6 +1024,11 @@ bool networkFirmwareOpenUrl(uint8_t majorVer,
                                            firmwareStream,
                                            https,
                                            fileBytes);
+    if (success && ((ssize_t)fileBytes <= 0))
+    {
+        Serial.println("ERROR: Web server did not report a file size.");
+        success = false;
+    }
 
     // Update the firmware if it is available
     if (success)
