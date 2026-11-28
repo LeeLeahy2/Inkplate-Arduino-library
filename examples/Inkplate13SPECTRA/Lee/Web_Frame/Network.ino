@@ -171,6 +171,7 @@ void displayLines(const char * data, size_t bytes, uint32_t lineNumber)
     }
 }
 
+//----------------------------------------
 // Build the csvTable
 //----------------------------------------
 bool networkBuildCsvTable(char * csvData,
@@ -587,7 +588,7 @@ bool networkReadCsvFile(SD_CARD_WRITE_CSV_FILE writeCsvFile,
         r4aEsp32SystemReset();
 
     // Attempt to open the .CSV file
-    success = networkServerConnectUsingUrl(csvFileUrl,
+    success = networkServerConnectUsingUrl((const char *)csvFileUrl,
                                            csvStream,
                                            https,
                                            fileBytes);
@@ -1012,7 +1013,7 @@ bool networkFirmwareOpenUrl(uint8_t majorVer,
     char value[16];
 
     // Determine the file names to check
-    firmwareFileUrl = String(firmwareUrl) + String("_") + String(majorVer)
+    firmwareFileUrl = String((const char *)firmwareUrl) + String("_") + String(majorVer)
                     + String("_") + String(minorVer) + String(firmwareFileExtension);
 
     // Display the file names

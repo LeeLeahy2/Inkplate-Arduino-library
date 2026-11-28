@@ -27,8 +27,8 @@ uint8_t firmwareVersionMinor;
 // Web_Frame
 //****************************************
 
-const char * csvFileUrl;
-const char * firmwareUrl;
+volatile const char * csvFileUrl;
+volatile const char * firmwareUrl;
 
 //****************************************
 // WiFi Access Points
