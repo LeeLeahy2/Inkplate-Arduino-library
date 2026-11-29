@@ -441,7 +441,12 @@ esp_err_t webServerPagePasswordSave(httpd_req_t *req)
                                                   &value);
     if (requestStatus == ESP_OK)
     {
+        char * networkPassword;
         const R4A_ESP32_NVM_PARAMETER * nvmParam;
+
+        // Replace special characters in URL
+        networkPassword = (char *)malloc(strlen(value) + 1);
+        webServerReplaceSpecialCharacters(value, networkPassword);
 
         // Save the password value
         nvmParam = r4aEsp32NvmParameterLookup(nvmParameters,
@@ -452,9 +457,10 @@ esp_err_t webServerPagePasswordSave(httpd_req_t *req)
                                                 nvmParameters,
                                                 nvmParameterCount,
                                                 nvmParam,
-                                                value,
+                                                networkPassword,
                                                 nullptr,
                                                 false) ? ESP_OK : ESP_FAIL;
+        free(networkPassword);
 
         // Display the get CSV file URL page
         if (requestStatus == ESP_OK)
