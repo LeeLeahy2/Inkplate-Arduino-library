@@ -1137,10 +1137,10 @@ bool networkStartAp(int channel)
     const char * apPassword = "My-Pictures";
     char apSsid[64];
     IPAddress ipAddress;
-    String macAddress;
+    uint8_t macAddress[6];
 
     // Get the WiFi soft AP information
-    macAddress = WiFi.macAddress();
+    esp_read_mac(macAddress, ESP_MAC_WIFI_SOFTAP);
     ipAddress = WiFi.softAPIP();
     sprintf(apSsid, "%s_%02x-%02x-%02x-%02x-%02x-%02x",
             APP_NAME, macAddress[0], macAddress[1], macAddress[2], macAddress[3],

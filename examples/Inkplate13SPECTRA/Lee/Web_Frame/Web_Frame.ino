@@ -67,6 +67,7 @@
 
 #include <arpa/inet.h>
 #include <esp_http_server.h>
+#include <esp_mac.h>
 #include <LittleFS.h>           // Built-in, load and store files in flash
 #include <HTTPClient.h>
 #include <netdb.h>
