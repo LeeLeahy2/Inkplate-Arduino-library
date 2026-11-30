@@ -164,6 +164,30 @@ uint16_t drawText(int16_t x, int16_t y, const char * text)
 }
 
 //----------------------------------------
+// Display the fatal error
+//----------------------------------------
+void reportFatalError(const char * errorMessage)
+{
+    uint32_t startMsec;
+
+    // Display the error
+    Serial.printf("%s\r\n", errorMessage);
+
+    // Create the message in the frame buffer
+    startMsec = millis();
+    display.clearDisplay();
+    display.setTextSize(2);
+    display.setTextColor(INKPLATE_BLACK);
+    drawCenteredText(200, errorMessage);
+
+    // Display the error message on the e-paper display
+    displayEpaperUpdateTimes(startMsec);
+
+    // Sleep
+    deepSleep(0);
+}
+
+//----------------------------------------
 // Request the USB cable
 //----------------------------------------
 void requestUsbCable(const char * batteryVoltageString)

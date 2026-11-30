@@ -570,48 +570,6 @@ void printResetReason()
 }
 
 //----------------------------------------
-// Display the fatal error
-//----------------------------------------
-void reportFatalError(const char * errorMessage)
-{
-    uint32_t milliseconds;
-    uint32_t minutes;
-    uint32_t seconds;
-    uint32_t startMsec;
-
-    // Display the error
-    Serial.printf("%s\r\n", errorMessage);
-
-    // Create the message in the frame buffer
-    startMsec = millis();
-    display.clearDisplay();
-    display.setTextSize(2);
-    display.setTextColor(INKPLATE_BLACK);
-    drawCenteredText(200, errorMessage);
-
-    // Display the time required to update the frame buffer
-    milliseconds = millis() - startMsec;
-    seconds = milliseconds / MILLISECONDS_IN_A_SECOND;
-    milliseconds -= seconds * MILLISECONDS_IN_A_SECOND;
-    Serial.printf("%d.%03d seconds to write the frame buffer\r\n",
-                  seconds, milliseconds);
-
-    // Display the error message on the e-paper display
-    startMsec = millis();
-    display.display();
-
-    // Display the time required to update the e-paper display
-    milliseconds = millis() - startMsec;
-    seconds = milliseconds / MILLISECONDS_IN_A_SECOND;
-    milliseconds -= seconds * MILLISECONDS_IN_A_SECOND;
-    Serial.printf("%d.%03d seconds to copy the frame buffer to e-paper\r\n",
-                  seconds, milliseconds);
-
-    // Sleep
-    deepSleep(0);
-}
-
-//----------------------------------------
 // Print available heap
 //----------------------------------------
 void reportHeapNow(bool includePsram)
