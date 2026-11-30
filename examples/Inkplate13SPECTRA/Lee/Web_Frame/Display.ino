@@ -52,11 +52,13 @@ void displayBatteryVoltageOverlay()
 void displaySoftApData(const char * ssid, const char * password, const char * ipAddress)
 {
     char line[80];
+    uint32_t startMsec;
     int vSpacing;
     int x;
     int y;
 
     // Initialize the display
+    startMsec = millis();
     display.clearDisplay();     // Clear the frame buffer (does NOT clear the physical screen)
     vSpacing = 50;
     x = vSpacing;
@@ -91,7 +93,34 @@ void displaySoftApData(const char * ssid, const char * password, const char * ip
     drawText(x, y, line);
 
     // Refresh the e-paper display to show changes
+    displayEpaperUpdateTimes(startMsec);
+}
+
+//----------------------------------------
+// Display the times to display data on the e-paper screen
+//----------------------------------------
+void displayEpaperUpdateTimes(uint32_t startMsec)
+{
+    uint32_t milliseconds;
+    uint32_t seconds;
+
+    // Display the time required to update the frame buffer
+    milliseconds = millis() - startMsec;
+    seconds = milliseconds / MILLISECONDS_IN_A_SECOND;
+    milliseconds -= seconds * MILLISECONDS_IN_A_SECOND;
+    Serial.printf("%d.%03d seconds to write the frame buffer\r\n",
+                  seconds, milliseconds);
+
+    // Display the error message on the e-paper display
+    startMsec = millis();
     display.display();
+
+    // Display the time required to update the e-paper display
+    milliseconds = millis() - startMsec;
+    seconds = milliseconds / MILLISECONDS_IN_A_SECOND;
+    milliseconds -= seconds * MILLISECONDS_IN_A_SECOND;
+    Serial.printf("%d.%03d seconds to copy the frame buffer to e-paper\r\n",
+                  seconds, milliseconds);
 }
 
 //----------------------------------------
@@ -139,12 +168,10 @@ uint16_t drawText(int16_t x, int16_t y, const char * text)
 //----------------------------------------
 void requestUsbCable(const char * batteryVoltageString)
 {
-    uint32_t milliseconds;
-    uint32_t seconds;
     uint32_t startMsec;
+    int16_t vSpacing = 200;
     int16_t x = 25;
     int16_t y = 0;
-    int16_t vSpacing = 200;
 
     // Request USB cable
     startMsec = millis();
@@ -162,24 +189,6 @@ void requestUsbCable(const char * batteryVoltageString)
     display.setTextSize(18);    // Set text size (uint8_t, default is 1)
     drawCenteredText(y, batteryVoltageString);
 
-    // Display the time required to update the frame buffer
-    milliseconds = millis() - startMsec;
-    seconds = milliseconds / MILLISECONDS_IN_A_SECOND;
-    milliseconds -= seconds * MILLISECONDS_IN_A_SECOND;
-    Serial.printf("%d.%03d seconds to write the frame buffer\r\n",
-                  seconds, milliseconds);
-
     // Refresh the e-paper display to show changes
-    startMsec = millis();
-    display.display();
-
-    // Display the time required to update the e-paper display
-    milliseconds = millis() - startMsec;
-    seconds = milliseconds / MILLISECONDS_IN_A_SECOND;
-    milliseconds -= seconds * MILLISECONDS_IN_A_SECOND;
-    Serial.printf("%d.%03d seconds to copy the frame buffer to e-paper\r\n",
-                  seconds, milliseconds);
-
-    // Enter sleep mode
-    deepSleep();
+    displayEpaperUpdateTimes(startMsec);
 }
