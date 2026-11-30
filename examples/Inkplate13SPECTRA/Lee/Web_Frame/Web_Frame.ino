@@ -240,6 +240,8 @@ volatile int wifiNetworkCount;
 const char * wifiPass[WIFI_SSID_ENTRIES];
 const char * wifiSsid[WIFI_SSID_ENTRIES];
 
+volatile RTC_DATA_ATTR bool usbCableRequested;
+
 volatile uint32_t displayHoldMsec;
 
 bool firstBoot;
@@ -550,13 +552,31 @@ void getBatteryVoltage()
     // Below critical voltage and not charging
     Serial.printf("Battery Voltage: %4.2fV\r\n", batteryVoltage);
     sprintf(batteryVoltageString, "Battery: %4.2fV", batteryVoltage);
-    if ((batteryVoltage < CHARGE_VOLTAGE) && (previousBatteryVoltage >= batteryVoltage))
-        requestUsbCable(batteryVoltageString);
+    if ((batteryVoltage < CHARGE_VOLTAGE) && (batteryVoltage <= previousBatteryVoltage))
+    {
+        // Determine if the display already shows the USB cable request
+        if (usbCableRequested == false)
+        {
+            // Request USB cable for charging
+            usbCableRequested = true;
+            requestUsbCable(batteryVoltageString);
+        }
+
+        // Enter sleep mode
+        deepSleep((uint64_t)displayMinutes * 60ull);
+    }
 
     // Determine if this is the first boot
     firstBoot = (previousBatteryVoltage == 0.0);
     if (firstBoot)
         displayFirstBoot();
+
+    // Determine if the battery is charging
+    if (usbCableRequested)
+    {
+        usbCableRequested = false;
+        displayBatteryCharging();
+    }
 }
 
 //----------------------------------------

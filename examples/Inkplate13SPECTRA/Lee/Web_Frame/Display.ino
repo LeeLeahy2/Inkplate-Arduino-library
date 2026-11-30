@@ -11,6 +11,39 @@
  **************************************************/
 
 //----------------------------------------
+// Display battery charging
+//----------------------------------------
+void displayBatteryCharging()
+{
+    uint32_t startMsec;
+    int16_t vSpacing = 200;
+    int16_t x = 25;
+    int16_t y = 0;
+
+    // Request USB cable
+    startMsec = millis();
+    y += vSpacing;
+    display.clearDisplay();     // Clear the frame buffer (does NOT clear the physical screen)
+    display.setTextSize(20);    // Set text size (uint8_t, default is 1)
+    drawCenteredText(y, "Battery");
+
+    y += vSpacing;
+    drawCenteredText(y, "Charging");
+
+    // Display the voltage
+    y += vSpacing;
+    y += vSpacing;
+    display.setTextSize(18);    // Set text size (uint8_t, default is 1)
+    drawCenteredText(y, batteryVoltageString);
+
+    // Refresh the e-paper display to show changes
+    displayEpaperUpdateTimes(startMsec);
+
+    // Display this screen for at least 15 seconds
+    displayHoldMsec = millis() + (15 * MILLISECONDS_IN_A_SECOND);
+}
+
+//----------------------------------------
 // Display the battery voltage at the bottom of the screen
 //----------------------------------------
 void displayBatteryVoltageOverlay()
