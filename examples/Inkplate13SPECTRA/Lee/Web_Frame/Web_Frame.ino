@@ -68,6 +68,7 @@
 #include <arpa/inet.h>
 #include <esp_http_server.h>
 #include <esp_mac.h>
+#include <esp_system.h>
 #include <LittleFS.h>           // Built-in, load and store files in flash
 #include <HTTPClient.h>
 #include <netdb.h>
@@ -323,6 +324,7 @@ void setup()
     Serial.begin(115200);
 
     // Display a sign-on message
+    printResetReason();
     Serial.println("Web_Frame");
 
     // Get the parameters
@@ -540,6 +542,30 @@ void getBatteryVoltage()
     sprintf(batteryVoltageString, "Battery: %4.2fV", batteryVoltage);
     if ((batteryVoltage < CHARGE_VOLTAGE) && (previousBatteryVoltage >= batteryVoltage))
         requestUsbCable(batteryVoltageString);
+}
+
+//----------------------------------------
+// Display the reset reason
+//----------------------------------------
+void printResetReason()
+{
+    esp_reset_reason_t reason;
+
+    reason = esp_reset_reason();
+    switch (reason)
+    {
+    default:                Serial.printf("Unknown reset reason (%d)\r\n", reason); break;
+    case ESP_RST_POWERON:   Serial.printf("Power-on reset\r\n"); break;
+    case ESP_RST_EXT:       Serial.printf("External pin reset (EN)\r\n"); break;
+    case ESP_RST_SW:        Serial.printf("Software reset (esp_restart)\r\n"); break;
+    case ESP_RST_PANIC:     Serial.printf("Exception / panic crash\r\n"); break;
+    case ESP_RST_INT_WDT:   Serial.printf("Interrupt watchdog reset\r\n"); break;
+    case ESP_RST_TASK_WDT:  Serial.printf("Task watchdog reset\r\n"); break;
+    case ESP_RST_WDT:       Serial.printf("Other watchdog reset\r\n"); break;
+    case ESP_RST_DEEPSLEEP: Serial.printf("Wake from deep sleep\r\n"); break;
+    case ESP_RST_BROWNOUT:  Serial.printf("Brownout reset (voltage drop)\r\n"); break;
+    case ESP_RST_SDIO:      Serial.printf("Reset over SDIO\r\n"); break;
+    }
 }
 
 //----------------------------------------
