@@ -436,11 +436,8 @@ void setup()
     // Wait for the menu system to exit
     menuWaitExit();
 
-    // Activate wakeup timer
-    esp_sleep_enable_timer_wakeup((uint64_t)displayMinutes * 60ull * 1000ull * 1000ull);
-
     // Enter deep sleep
-    deepSleep();
+    deepSleep((uint64_t)displayMinutes * 60ull);
 }
 
 //----------------------------------------
@@ -455,8 +452,12 @@ void loop()
 //----------------------------------------
 // Enter deep sleep
 //----------------------------------------
-void deepSleep()
+void deepSleep(uint64_t sleepSec)
 {
+    // Activate wakeup timer
+    if (sleepSec)
+        esp_sleep_enable_timer_wakeup(sleepSec * 1000ull * 1000ull);
+
     // Enable push button wakup from deep sleep on gpio 18
     esp_sleep_enable_ext0_wakeup(GPIO_NUM_18, 0);
 
@@ -607,7 +608,7 @@ void reportFatalError(const char * errorMessage)
                   seconds, milliseconds);
 
     // Sleep
-    deepSleep();
+    deepSleep(0);
 }
 
 //----------------------------------------
