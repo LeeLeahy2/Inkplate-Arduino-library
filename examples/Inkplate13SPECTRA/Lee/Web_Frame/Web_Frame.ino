@@ -240,6 +240,10 @@ volatile int wifiNetworkCount;
 const char * wifiPass[WIFI_SSID_ENTRIES];
 const char * wifiSsid[WIFI_SSID_ENTRIES];
 
+volatile uint32_t displayHoldMsec;
+
+bool firstBoot;
+
 //----------------------------------------
 // Constants
 //----------------------------------------
@@ -334,12 +338,17 @@ void setup()
     Serial.printf("v%d.%02d\r\n", firmwareVersionMajor, firmwareVersionMinor);
 
     // Initialize the display
+    displayHoldMsec = millis();
     display.begin();
     display.clearDisplay();
     display.setTextColor(INKPLATE_BLACK);
 
     // Get the battery voltage
     getBatteryVoltage();
+
+    // Display any previous message
+    while (((int32_t)(millis() - displayHoldMsec)) < 0)
+        delay(100);
 
     // Set the default values of the parameters
     if (displayMinutes == 0)
@@ -543,6 +552,11 @@ void getBatteryVoltage()
     sprintf(batteryVoltageString, "Battery: %4.2fV", batteryVoltage);
     if ((batteryVoltage < CHARGE_VOLTAGE) && (previousBatteryVoltage >= batteryVoltage))
         requestUsbCable(batteryVoltageString);
+
+    // Determine if this is the first boot
+    firstBoot = (previousBatteryVoltage == 0.0);
+    if (firstBoot)
+        displayFirstBoot();
 }
 
 //----------------------------------------
