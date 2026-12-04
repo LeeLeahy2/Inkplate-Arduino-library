@@ -246,6 +246,8 @@ volatile uint32_t displayHoldMsec;
 
 bool firstBoot;
 
+bool networkStarted;
+
 uint32_t cardSectorCount = 0;
 SdCard * sdCard = nullptr;
 

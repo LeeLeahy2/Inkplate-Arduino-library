@@ -696,9 +696,6 @@ bool networkReadCsvFile(SD_CARD_WRITE_CSV_FILE writeCsvFile,
     NetworkClientSecure secureClient;
     bool success;
 
-    // Remove empty entries
-    networkCountWiFiSsidsAndPasswords();
-
     // Start the network
     if (networkStart(WIFI_TIMEOUT) == false)
     {
@@ -1103,6 +1100,9 @@ bool networkStart(uint32_t timeoutSec)
 {
     bool success;
 
+    // Remove empty entries
+    networkCountWiFiSsidsAndPasswords();
+
     // Select station mode
     Serial.println("Switching to WiFi.STA");
     WiFi.mode(WIFI_STA);
@@ -1118,12 +1118,14 @@ bool networkStart(uint32_t timeoutSec)
         Serial.print(", ");
         Serial.print(WiFi.STA.localIP().toString().c_str());
         Serial.println("!");
+        networkStarted = true;
     }
     else
     {
         // Shutdown WiFi.STA
         Serial.println("Stopping WiFi.STA");
         WiFi.STA.end();
+        networkStarted = false;
         delay(1000);
     }
     return success;
