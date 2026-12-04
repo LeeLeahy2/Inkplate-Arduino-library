@@ -194,6 +194,37 @@ void displayEpaperUpdateTimes(uint32_t startMsec)
 }
 
 //----------------------------------------
+// Display the verifying files message
+//----------------------------------------
+void displayVerifyingFiles()
+{
+    uint32_t startMsec;
+    int16_t vSpacing = 200;
+    int16_t x = 25;
+    int16_t y = 0;
+
+    // Request USB cable
+    startMsec = millis();
+    y += vSpacing;
+    display.clearDisplay();     // Clear the frame buffer (does NOT clear the physical screen)
+    display.setTextSize(20);    // Set text size (uint8_t, default is 1)
+    drawCenteredText(y, "Verifying");
+
+    y += vSpacing;
+    drawCenteredText(y, "Files on");
+
+    // Display the voltage
+    y += vSpacing;
+    drawCenteredText(y, "SD card");
+
+    // Refresh the e-paper display to show changes
+    displayEpaperUpdateTimes(startMsec);
+
+    // Display this screen for at least 15 seconds
+    displayHoldMsec = millis() + (15 * MILLISECONDS_IN_A_SECOND);
+}
+
+//----------------------------------------
 // Draw text centered on the line
 //----------------------------------------
 uint16_t drawCenteredText(int16_t y, const char * text)

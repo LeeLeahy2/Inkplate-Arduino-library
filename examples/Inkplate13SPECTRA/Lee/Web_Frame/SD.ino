@@ -73,6 +73,10 @@ bool sdCardCompareFiles(const FILE_INFO ** fileTable,
             break;
         }
 
+        // Update the display
+        if (firstBoot)
+            displayVerifyingFiles();
+
         // Walk the list of files
         fileNumber = 0;
         lineNumber = 0;
