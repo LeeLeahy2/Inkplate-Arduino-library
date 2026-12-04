@@ -21,8 +21,6 @@
 //----------------------------------------
 
 uint8_t sectorBuffer[512] __attribute__ ((aligned (4)));
-uint32_t cardSectorCount = 0;
-SdCard * sdCard = nullptr;
 
 //----------------------------------------
 // SD card copy the network files
@@ -466,7 +464,6 @@ bool sdCardDisplayImage(uint32_t timeout)
     uint64_t gBytes;
     uint64_t mBytes;
     uint64_t sdCardBytes;
-    uint32_t sectorCount;
     bool success;
 
     do      // Single exit point
@@ -492,10 +489,10 @@ bool sdCardDisplayImage(uint32_t timeout)
         do      // Discontinue use of SD card
         {
             // Display the SD card size
-            sectorCount = sdCard->sectorCount();
-            sdCardBytes = sectorCount * 512ull;
+            cardSectorCount = sdCard->sectorCount();
+            sdCardBytes = cardSectorCount * 512ull;
             gBytes = (sdCardBytes + (512ull * 1000ull * 1000ull)) / (1000ull * 1000ull * 1000ull);
-            Serial.printf("%lldGB SD card\r\n", gBytes, mBytes);
+            Serial.printf("%lldGB SD card\r\n", gBytes);
             if (debugPrint)
             {
                 gBytes = sdCardBytes / (1000ull * 1000ull * 1000ull);
