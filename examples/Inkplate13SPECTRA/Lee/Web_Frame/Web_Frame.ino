@@ -276,6 +276,8 @@ SdCard * sdCard = nullptr;
 #define CSV_FILE                    "Pictures.csv"
 #define TEMPORARY_CSV_FILE          "Temp.csv"
 
+#define WIFI_CONNECT_SECONDS        90
+
 const CSV_PARAMETER_ENTRY csvParameterTable[] =
 {
     //      Name                       Type        Value              Variable

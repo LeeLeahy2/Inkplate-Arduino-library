@@ -697,7 +697,7 @@ bool networkReadCsvFile(SD_CARD_WRITE_CSV_FILE writeCsvFile,
     bool success;
 
     // Start the network
-    if (networkStart(WIFI_TIMEOUT) == false)
+    if (networkStart(WIFI_CONNECT_SECONDS) == false)
     {
         Serial.printf("ERROR: Failed to connect to WiFi network\r\n");
 

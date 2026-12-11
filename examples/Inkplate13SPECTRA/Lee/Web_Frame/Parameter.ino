@@ -32,7 +32,7 @@ void parameterGetRequired()
     {
         // Verify the WiFi network (SSID and password)
         Serial.println("Verifying the WiFi network credentials");
-        connected = networkStart(WIFI_TIMEOUT);
+        connected = networkStart(WIFI_CONNECT_SECONDS);
     }
 
     // Get a valid set of WiFi network credentials
@@ -77,7 +77,7 @@ void parameterGetRequired()
 
         // Verify the WiFi network (SSID and password)
         Serial.println("Verifying the WiFi network credentials");
-        connected = networkStart(WIFI_TIMEOUT);
+        connected = networkStart(WIFI_CONNECT_SECONDS);
     }
 
     // Mark the WiFi network credentials as verified
