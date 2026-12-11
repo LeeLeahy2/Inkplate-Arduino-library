@@ -169,7 +169,7 @@ void displaySoftApData(const char * ssid, const char * password, const char * ip
 //----------------------------------------
 // Display the times to display data on the e-paper screen
 //----------------------------------------
-void displayEpaperUpdateTimes(uint32_t startMsec)
+void displayDeltaTime(uint32_t startMsec, const char * text)
 {
     uint32_t milliseconds;
     uint32_t seconds;
@@ -178,19 +178,23 @@ void displayEpaperUpdateTimes(uint32_t startMsec)
     milliseconds = millis() - startMsec;
     seconds = milliseconds / MILLISECONDS_IN_A_SECOND;
     milliseconds -= seconds * MILLISECONDS_IN_A_SECOND;
-    Serial.printf("%d.%03d seconds to write the frame buffer\r\n",
-                  seconds, milliseconds);
+    Serial.printf("%d.%03d seconds%s\r\n", seconds, milliseconds, text);
+}
+
+//----------------------------------------
+// Display the times to display data on the e-paper screen
+//----------------------------------------
+void displayEpaperUpdateTimes(uint32_t startMsec)
+{
+    // Display the time required to update the frame buffer
+    displayDeltaTime(startMsec, " to write the frame buffer");
 
     // Display the error message on the e-paper display
     startMsec = millis();
     display.display();
 
     // Display the time required to update the e-paper display
-    milliseconds = millis() - startMsec;
-    seconds = milliseconds / MILLISECONDS_IN_A_SECOND;
-    milliseconds -= seconds * MILLISECONDS_IN_A_SECOND;
-    Serial.printf("%d.%03d seconds to copy the frame buffer to e-paper\r\n",
-                  seconds, milliseconds);
+    displayDeltaTime(startMsec, " to copy the frame buffer to e-paper");
 }
 
 //----------------------------------------

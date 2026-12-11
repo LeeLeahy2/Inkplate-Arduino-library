@@ -1098,6 +1098,7 @@ bool networkServerConnectUsingUrl(const char * url,
 //----------------------------------------
 bool networkStart(uint32_t timeoutSec)
 {
+    uint32_t startMsec;
     bool success;
 
     // Remove empty entries
@@ -1109,9 +1110,12 @@ bool networkStart(uint32_t timeoutSec)
 
     // Attempt to connect to the network
     Serial.println("Starting WiFi network");
+    startMsec = millis();
     success = display.connectWiFiMulti(wifiNetworkCount, wifiSsid, wifiPass, timeoutSec);
     if (success)
     {
+        displayDeltaTime(startMsec, " to start WiFi");
+
         // Display the network connection
         Serial.print("Successfully connected to WiFi network ");
         Serial.print(WiFi.SSID());
