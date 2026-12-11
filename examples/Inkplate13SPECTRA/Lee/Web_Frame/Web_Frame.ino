@@ -331,6 +331,7 @@ volatile bool serialMenuRunning;
 //----------------------------------------
 void setup()
 {
+    float previousBatteryVoltage;
     BaseType_t status;
     bool success;
 
@@ -353,11 +354,7 @@ void setup()
     display.setTextColor(INKPLATE_BLACK);
 
     // Get the battery voltage
-    getBatteryVoltage();
-
-    // Display any previous message
-    while (((int32_t)(millis() - displayHoldMsec)) < 0)
-        delay(100);
+    previousBatteryVoltage = getBatteryVoltage();
 
     // Set the default values of the parameters
     if (displayMinutes == 0)
@@ -378,6 +375,13 @@ void setup()
                   0);           // Core where the task should run
     if (status != pdPASS)
         reportFatalError("Failed to create the core 0 task!");
+
+    // Determine if the battery is charging
+    checkForBatteryCharging(previousBatteryVoltage);
+
+    // Display any previous message
+    while (((int32_t)(millis() - displayHoldMsec)) < 0)
+        delay(100);
 
     // Check for the required parameters
     if (requiredParametersVerified == false)
@@ -468,6 +472,47 @@ void loop()
 }
 
 //----------------------------------------
+// Determine if the battery is charging or needs charging
+//----------------------------------------
+void checkForBatteryCharging(float previousBatteryVoltage)
+{
+    uint16_t h;
+    uint16_t w;
+    int16_t x;
+    int16_t x1;
+    int16_t y;
+    int16_t y1;
+
+    // Determine if it is time to charge the battery
+    // Below critical voltage and not charging
+    sprintf(batteryVoltageString, "Battery: %4.2fV", batteryVoltage);
+    if ((batteryVoltage < CHARGE_VOLTAGE) && (batteryVoltage <= previousBatteryVoltage))
+    {
+        // Determine if the display already shows the USB cable request
+        if (usbCableRequested == false)
+        {
+            // Request USB cable for charging
+            usbCableRequested = true;
+            requestUsbCable(batteryVoltageString);
+        }
+
+        // Enter sleep mode
+        deepSleep((uint64_t)displayMinutes * 60ull);
+    }
+
+    // Determine if this is the first boot
+    if (firstBoot)
+        displayFirstBoot();
+
+    // Determine if the battery is charging
+    if (usbCableRequested)
+    {
+        usbCableRequested = false;
+        displayBatteryCharging();
+    }
+}
+
+//----------------------------------------
 // Enter deep sleep
 //----------------------------------------
 void deepSleep(uint64_t sleepSec)
@@ -535,19 +580,16 @@ void dumpBuffer(size_t offset, const uint8_t *buffer, size_t length, Print * dis
 //----------------------------------------
 // Get the battery voltage
 //----------------------------------------
-void getBatteryVoltage()
+float getBatteryVoltage()
 {
-    uint16_t h;
     const int loopCount = 8;
     float previousBatteryVoltage;
-    uint16_t w;
-    int16_t x;
-    int16_t x1;
-    int16_t y;
-    int16_t y1;
 
     // Get previous battery voltage
     previousBatteryVoltage = batteryVoltage;
+
+    // Determine if this is the first boot
+    firstBoot = (previousBatteryVoltage == 0.0);
 
     // Compute the voltage
     batteryVoltage = 0;
@@ -555,35 +597,10 @@ void getBatteryVoltage()
         batteryVoltage += display.readBattery(); // Read battery voltage
     batteryVoltage = batteryVoltage / loopCount;
 
-    // Determine if it is time to charge the battery
+    // Display the battery voltage
     // Below critical voltage and not charging
     Serial.printf("Battery Voltage: %4.2fV\r\n", batteryVoltage);
-    sprintf(batteryVoltageString, "Battery: %4.2fV", batteryVoltage);
-    if ((batteryVoltage < CHARGE_VOLTAGE) && (batteryVoltage <= previousBatteryVoltage))
-    {
-        // Determine if the display already shows the USB cable request
-        if (usbCableRequested == false)
-        {
-            // Request USB cable for charging
-            usbCableRequested = true;
-            requestUsbCable(batteryVoltageString);
-        }
-
-        // Enter sleep mode
-        deepSleep((uint64_t)displayMinutes * 60ull);
-    }
-
-    // Determine if this is the first boot
-    firstBoot = (previousBatteryVoltage == 0.0);
-    if (firstBoot)
-        displayFirstBoot();
-
-    // Determine if the battery is charging
-    if (usbCableRequested)
-    {
-        usbCableRequested = false;
-        displayBatteryCharging();
-    }
+    return previousBatteryVoltage;
 }
 
 //----------------------------------------
