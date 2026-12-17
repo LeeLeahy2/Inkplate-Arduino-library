@@ -84,27 +84,33 @@ void displayBatteryVoltageOverlay()
 //----------------------------------------
 void displayFirstBoot()
 {
+    uint64_t gBytes;
+    char line[32];
     uint32_t startMsec;
-    char version[16];
     int16_t vSpacing = 200;
     int16_t x = 25;
     int16_t y = 0;
 
     // Build the version number
-    sprintf(version, "v%d.%02d", firmwareVersionMajor, firmwareVersionMinor);
+    sprintf(line, "v%d.%02d", firmwareVersionMajor, firmwareVersionMinor);
 
     // Display the first boot message
     startMsec = millis();
     y += vSpacing;
     display.clearDisplay();     // Clear the frame buffer (does NOT clear the physical screen)
     display.setTextSize(20);    // Set text size (uint8_t, default is 1)
-    drawCenteredText(y, version);
+    drawCenteredText(y, line);
 
     y += vSpacing;
     drawCenteredText(y, "First Boot");
 
-    // Display the voltage
     y += vSpacing;
+    gBytes = (sdCardBytes + (512ull * 1000ull * 1000ull)) / (1000ull * 1000ull * 1000ull);
+    sprintf(line, "%lldGB uSD card\r\n", gBytes);
+    display.setTextSize(15);
+    drawCenteredText(y, line);
+
+    // Display the voltage
     y += vSpacing;
     display.setTextSize(18);    // Set text size (uint8_t, default is 1)
     drawCenteredText(y, batteryVoltageString);
@@ -202,6 +208,8 @@ void displayEpaperUpdateTimes(uint32_t startMsec)
 //----------------------------------------
 void displayVerifyingFiles()
 {
+    uint64_t gBytes;
+    char line[32];
     uint32_t startMsec;
     int16_t vSpacing = 200;
     int16_t x = 25;
@@ -219,7 +227,9 @@ void displayVerifyingFiles()
 
     // Display the voltage
     y += vSpacing;
-    drawCenteredText(y, "SD card");
+    gBytes = (sdCardBytes + (512ull * 1000ull * 1000ull)) / (1000ull * 1000ull * 1000ull);
+    sprintf(line, "%lldGB uSD card\r\n", gBytes);
+    drawCenteredText(y, line);
 
     // Refresh the e-paper display to show changes
     displayEpaperUpdateTimes(startMsec);

@@ -139,12 +139,12 @@ bool sdCardCompareFiles(const FILE_INFO ** fileTable,
                     }
 
                     // Display the file copy
-                    Serial.printf("Copy Net:%s -> SD:%s\r\n", entry->_url, entry->_filePath);
+                    Serial.printf("Copy Net:%s -> uSD:%s\r\n", entry->_url, entry->_filePath);
 
                     // Open the file on the SD card
                     if (!file.open(entry->_filePath, O_WRONLY | O_CREAT | O_TRUNC))
                     {
-                        Serial.printf("Error opening SD:%s\r\n", entry->_filePath);
+                        Serial.printf("Error opening uSD:%s\r\n", entry->_filePath);
                         success = false;
                         break;
                     }
@@ -159,7 +159,7 @@ bool sdCardCompareFiles(const FILE_INFO ** fileTable,
                         }
 
                         // Write content to the file
-                        Serial.printf("Writing to SD:%s...\r\n", entry->_filePath);
+                        Serial.printf("Writing to uSD:%s...\r\n", entry->_filePath);
                         static char buffer[16384];
                         size_t bytesRemaining = fileBytes;
                         uint32_t timerStart = millis();
@@ -194,7 +194,7 @@ bool sdCardCompareFiles(const FILE_INFO ** fileTable,
                             ssize_t bytesWritten = file.write((uint8_t *)buffer, bytesRead);
                             if (bytesWritten < 0)
                             {
-                                Serial.printf("ERROR: Failed to write SD:%s\r\n", entry->_filePath);
+                                Serial.printf("ERROR: Failed to write uSD:%s\r\n", entry->_filePath);
                                 break;
                             }
 
@@ -210,7 +210,7 @@ bool sdCardCompareFiles(const FILE_INFO ** fileTable,
                                 if ((bytesRemaining == 0) && (file.fileSize() != fileBytes))
                                     debugPrint->printf("Wrong file size, SD file size: %lld, expected %ld bytes\r\n",
                                                        file.fileSize(), fileBytes);
-                                debugPrint->printf("Removing file : SD:%s\r\n", entry->_filePath);
+                                debugPrint->printf("Removing file : uSD:%s\r\n", entry->_filePath);
                             }
                             file.remove();
                             break;
@@ -385,7 +385,7 @@ bool sdCardDisplayFile(const char * filePath)
 
     // Display the file path
     if (debugPrint)
-        debugPrint->printf("Opening SD:%s\r\n", filePath);
+        debugPrint->printf("Opening uSD:%s\r\n", filePath);
 
     // Open the file
     success = false;
@@ -464,68 +464,31 @@ void sdCardDisplayFileInfoTableHeader(uint32_t fileCount)
 //----------------------------------------
 bool sdCardDisplayImage(uint32_t timeout)
 {
-    uint64_t deltaBytes;
-    uint64_t gBytes;
-    uint64_t mBytes;
-    uint64_t sdCardBytes;
     bool success;
 
-    do      // Single exit point
+    do      // Discontinue use of SD card
     {
-        success = true;
 
-        // Init SD card. Display if SD card is init propery or not.
-        if ((display.sdCardInit() == false)
-            && (display.getSdFat().begin(SdSpiConfig(10,
-                                                     SHARED_SPI,
-                                                     SD_SCK_MHZ(25),
-                                                     display.getSPIptr())) == false))
+        // Determine if the files should be updated
+        bool csvExists = display.getSdFat().exists(CSV_FILE);
+        if (((imageNumber % imagesBeforeCsvUpdate) == 0) || (csvExists == false))
+            NetworkCopyFilesToSdCard(timeout);
 
+        // Determine if the .CSV file exists
+        if (csvExists == false)
         {
-            Serial.println("Warning: Failed to initialize the SD card");
+            // Display the file from the network
+            Serial.println("CSV file not found on SD card");
             success = false;
             break;
         }
 
-        // Get the SD card object
-        sdCard = display.getSdFat().card();
-
-        do      // Discontinue use of SD card
-        {
-            // Display the SD card size
-            cardSectorCount = sdCard->sectorCount();
-            sdCardBytes = cardSectorCount * 512ull;
-            gBytes = (sdCardBytes + (512ull * 1000ull * 1000ull)) / (1000ull * 1000ull * 1000ull);
-            Serial.printf("%lldGB SD card\r\n", gBytes);
-            if (debugPrint)
-            {
-                gBytes = sdCardBytes / (1000ull * 1000ull * 1000ull);
-                deltaBytes = sdCardBytes - (gBytes * 1000ull * 1000ull * 1000ull);
-                mBytes = deltaBytes / (1000ull * 1000ull);
-                Serial.printf("Actual SD card size: %lld.%03lldGB\r\n", gBytes, mBytes);
-            }
-
-            // Determine if the files should be updated
-            bool csvExists = display.getSdFat().exists(CSV_FILE);
-            if (((imageNumber % imagesBeforeCsvUpdate) == 0) || (csvExists == false))
-                NetworkCopyFilesToSdCard(timeout);
-
-            // Determine if the .CSV file exists
-            if (csvExists == false)
-            {
-                // Display the file from the network
-                Serial.println("CSV file not found on SD card");
-                success = false;
-                break;
-            }
-
-            // Read the Pictures.csv file
-            success = sdCardReadPicturesCsvFile(sdCardSelectFile, timeout);
-        } while (0);
-
-        // Done using SD card
-        display.sdCardSleep();
+        // Read the Pictures.csv file
+        success = sdCardReadPicturesCsvFile(sdCardSelectFile, timeout);
     } while (0);
+
+    // Done using SD card
+    display.sdCardSleep();
     if (debugPrint)
         debugPrint->printf("sdCardDisplayImage returning %d\r\n", success);
     return success;
@@ -606,6 +569,40 @@ void sdCardErrorHalt()
 }
 
 //----------------------------------------
+// Initialize the SD card
+//----------------------------------------
+bool sdCardInit()
+{
+    uint64_t deltaBytes;
+    bool success;
+
+    // Init SD card. Display if SD card is init propery or not.
+    success = display.sdCardInit();
+    if ((success == false)
+        && (display.getSdFat().begin(SdSpiConfig(10,
+                                                 SHARED_SPI,
+                                                 SD_SCK_MHZ(25),
+                                                 display.getSPIptr())) == false))
+        Serial.println("Warning: Failed to initialize the SD card");
+    else
+    {
+        // Get the SD card object
+        sdCard = display.getSdFat().card();
+
+        // Display the SD card size
+        cardSectorCount = sdCard->sectorCount();
+        sdCardBytes = cardSectorCount * 512ull;
+
+        // Display the SD card size
+        sdCardGBytes = sdCardBytes / (1000ull * 1000ull * 1000ull);
+        deltaBytes = sdCardBytes - (sdCardGBytes * 1000ull * 1000ull * 1000ull);
+        sdCardMBytes = deltaBytes / (1000ull * 1000ull);
+        Serial.printf("Actual SD card size: %lld.%03lldGB\r\n", sdCardGBytes, sdCardMBytes);
+    }
+    return success;
+}
+
+//----------------------------------------
 // Read the CSV file from the network
 //----------------------------------------
 bool sdCardReadPicturesCsvFile(NETWORK_PROCESS_CSV_LINES processLines,
@@ -620,10 +617,10 @@ bool sdCardReadPicturesCsvFile(NETWORK_PROCESS_CSV_LINES processLines,
         success = false;
 
         // Attempt to open the .CSV file
-        Serial.printf("Opening SD:%s\r\n", CSV_FILE);
+        Serial.printf("Opening uSD:%s\r\n", CSV_FILE);
         if (!csvFile.open(CSV_FILE, O_RDONLY))
         {
-            Serial.printf("Error opening SD:%s\r\n", CSV_FILE);
+            Serial.printf("Error opening uSD:%s\r\n", CSV_FILE);
             break;
         }
 
@@ -663,7 +660,7 @@ bool sdCardSelectFile(const CSV_ENTRY * csvTable, uint32_t lineCount)
     filePath = csvTable[lineNumber]._filePath;
 
     // Display the image
-    Serial.printf("Selected file: %d) SD:%s\r\n", lineNumber, filePath);
+    Serial.printf("Selected file: %d) uSD:%s\r\n", lineNumber, filePath);
     uint32_t startMsec = millis();
     success = sdCardDisplayFile(filePath);
     if (success)
@@ -869,10 +866,10 @@ bool sdCardWriteTemporaryCsvFile(const char * csvData, size_t fileBytes)
     do
     {
         success = false;
-        Serial.printf("Writing file %s\r\n", TEMPORARY_CSV_FILE);
+        Serial.printf("Writing file uSD:%s\r\n", TEMPORARY_CSV_FILE);
         if (!file.open(TEMPORARY_CSV_FILE, O_WRONLY | O_CREAT | O_TRUNC))
         {
-            Serial.printf("Error opening %s\r\n", TEMPORARY_CSV_FILE);
+            Serial.printf("Error opening uSD:%s\r\n", TEMPORARY_CSV_FILE);
             break;
         }
 

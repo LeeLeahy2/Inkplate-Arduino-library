@@ -248,6 +248,9 @@ bool firstBoot;
 
 bool networkStarted;
 
+uint64_t sdCardBytes;
+uint64_t sdCardGBytes;
+uint64_t sdCardMBytes;
 uint32_t cardSectorCount = 0;
 SdCard * sdCard = nullptr;
 
@@ -332,6 +335,7 @@ volatile bool serialMenuRunning;
 void setup()
 {
     float previousBatteryVoltage;
+    bool sdOnline;
     BaseType_t status;
     bool success;
 
@@ -347,9 +351,11 @@ void setup()
     // Display the firmware version
     Serial.printf("v%d.%02d\r\n", firmwareVersionMajor, firmwareVersionMinor);
 
-    // Initialize the display
+    // Initialize the hardware (I2C, SPI, etc)
     displayHoldMsec = millis();
     display.begin();
+
+    // Initialize the display
     display.clearDisplay();
     display.setTextColor(INKPLATE_BLACK);
 
@@ -363,6 +369,9 @@ void setup()
 
     // Select the debug serial output
     debugPrint = debuggingEnabled ? &Serial : nullptr;
+
+    // Init SD card. Display if SD card is init propery or not.
+    sdOnline = sdCardInit();
 
     // Start the core 0 task
     status = xTaskCreatePinnedToCore(
@@ -388,7 +397,7 @@ void setup()
         parameterGetRequired();
 
     // Display an image from the SD card or the network
-    success = sdCardDisplayImage(NETWORK_TIMEOUT);
+    success = sdOnline && sdCardDisplayImage(NETWORK_TIMEOUT);
     if (success == false)
         success = networkDisplayImage(NETWORK_TIMEOUT);
 
