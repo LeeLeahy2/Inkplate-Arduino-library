@@ -1114,7 +1114,7 @@ bool networkStart(uint32_t timeoutSec)
     success = display.connectWiFiMulti(wifiNetworkCount, wifiSsid, wifiPass, timeoutSec);
     if (success)
     {
-        displayDeltaTime(startMsec, " to start WiFi");
+        displayComputeDeltaTime(startMsec, " to start WiFi");
 
         // Display the network connection
         Serial.print("Successfully connected to WiFi network ");

@@ -30,6 +30,7 @@ bool sdCardCompareFiles(const FILE_INFO ** fileTable,
                         void * context)
 {
     const CSV_CONTEXT * csvContext;
+    uint32_t csvFileCount;
     const CSV_ENTRY * csvTable;
     bool displayHeader;
     const CSV_ENTRY * entry;
@@ -37,13 +38,16 @@ bool sdCardCompareFiles(const FILE_INFO ** fileTable,
     uint32_t fileNumber;
     uint32_t lineCount;
     uint32_t lineNumber;
+    uint32_t milliseconds;
     NetworkClientSecure secureClient;
+    uint32_t startMsec;
     bool success;
 
     // Expand the context
     displayHeader = true;
     success = true;
     csvContext = (CSV_CONTEXT *)context;
+    csvFileCount = 0;
     csvTable = csvContext->_csvTable;
     lineCount = csvContext->_lineCount;
 
@@ -78,6 +82,7 @@ bool sdCardCompareFiles(const FILE_INFO ** fileTable,
             displayVerifyingFiles();
 
         // Walk the list of files
+        startMsec = millis();
         fileNumber = 0;
         lineNumber = 0;
         entry = &csvTable[lineNumber];
@@ -131,7 +136,10 @@ bool sdCardCompareFiles(const FILE_INFO ** fileTable,
                     {
                         // Verify the file size
                         if (fileBytes == fileInfo->_fileBytes)
+                        {
+                            csvFileCount += 1;
                             break;
+                        }
 
                         // Wrong file size, copy the file again
                         Serial.printf("Wrong file size, SD file size %ld, expecting %ld bytes\r\n",
@@ -215,6 +223,7 @@ bool sdCardCompareFiles(const FILE_INFO ** fileTable,
                             file.remove();
                             break;
                         }
+                        csvFileCount += 1;
                         if (debugPrint)
                             debugPrint->println("Done");
                     } while (0);
@@ -241,6 +250,14 @@ bool sdCardCompareFiles(const FILE_INFO ** fileTable,
             display.getSdFat().rename(TEMPORARY_CSV_FILE, CSV_FILE);
         }
     } while (0);
+
+    // Display the verification time per file
+    if (csvFileCount)
+    {
+        Serial.printf("Verified %d files\r\n", csvFileCount);
+        displayDeltaTime((millis() - startMsec) / csvFileCount, " per file");
+    }
+
     if (debugPrint)
         debugPrint->printf("sdCardCompareFiles returning %d\r\n", success);
     return success;

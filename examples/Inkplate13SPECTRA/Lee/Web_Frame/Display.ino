@@ -175,13 +175,23 @@ void displaySoftApData(const char * ssid, const char * password, const char * ip
 //----------------------------------------
 // Display the times to display data on the e-paper screen
 //----------------------------------------
-void displayDeltaTime(uint32_t startMsec, const char * text)
+void displayComputeDeltaTime(uint32_t startMsec, const char * text)
 {
     uint32_t milliseconds;
-    uint32_t seconds;
 
     // Display the time required to update the frame buffer
     milliseconds = millis() - startMsec;
+    displayDeltaTime(milliseconds, text);
+}
+
+//----------------------------------------
+// Display the times to display data on the e-paper screen
+//----------------------------------------
+void displayDeltaTime(uint32_t milliseconds, const char * text)
+{
+    uint32_t seconds;
+
+    // Display the time required to update the frame buffer
     seconds = milliseconds / MILLISECONDS_IN_A_SECOND;
     milliseconds -= seconds * MILLISECONDS_IN_A_SECOND;
     Serial.printf("%d.%03d seconds%s\r\n", seconds, milliseconds, text);
@@ -193,14 +203,14 @@ void displayDeltaTime(uint32_t startMsec, const char * text)
 void displayEpaperUpdateTimes(uint32_t startMsec)
 {
     // Display the time required to update the frame buffer
-    displayDeltaTime(startMsec, " to write the frame buffer");
+    displayComputeDeltaTime(startMsec, " to write the frame buffer");
 
     // Display the error message on the e-paper display
     startMsec = millis();
     display.display();
 
     // Display the time required to update the e-paper display
-    displayDeltaTime(startMsec, " to copy the frame buffer to e-paper");
+    displayComputeDeltaTime(startMsec, " to copy the frame buffer to e-paper");
 }
 
 //----------------------------------------
@@ -229,13 +239,11 @@ void displayVerifyingFiles()
     y += vSpacing;
     gBytes = (sdCardBytes + (512ull * 1000ull * 1000ull)) / (1000ull * 1000ull * 1000ull);
     sprintf(line, "%lldGB uSD card\r\n", gBytes);
+    display.setTextSize(15);
     drawCenteredText(y, line);
 
     // Refresh the e-paper display to show changes
     displayEpaperUpdateTimes(startMsec);
-
-    // Display this screen for at least 15 seconds
-    displayHoldMsec = millis() + (15 * MILLISECONDS_IN_A_SECOND);
 }
 
 //----------------------------------------
